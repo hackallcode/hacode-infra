@@ -25,6 +25,10 @@
             'equal': ['alertname', 'instance_name', 'mountpoint']}]
           if alertmanager_severity_inhibit_enabled else [])
          + (alertmanager_inhibit_rules | default([])) }}
+    # A peer sends what it held peer-timeout ago: the 15 s default lets it repeat an alert resolved meanwhile.
+    _am_cluster: >-
+      {{ {'peer-timeout': '5s'} | combine(alertmanager_cluster)
+         if (alertmanager_cluster | default({})).get('listen-address') else {'listen-address': ''} }}
 
 # The upstream role restarts Alertmanager on a template change, and a restart drops the alerts it holds: they
 # come back from Prometheus one by one and each set is notified again. Copied first, the upstream copy finds them
@@ -54,6 +58,7 @@
     alertmanager_web_listen_address: "{{ alertmanager_web_listen_ip }}:{{ alertmanager_web_listen_port }}"
     alertmanager_template_files: "{{ _am_template_files }}"
     alertmanager_inhibit_rules: "{{ _am_inhibit_rules }}"
+    alertmanager_cluster: "{{ _am_cluster }}"
   ansible.builtin.include_role:
     name: "prometheus.prometheus.alertmanager"
     apply:

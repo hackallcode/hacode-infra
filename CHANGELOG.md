@@ -105,6 +105,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- `prometheus` role: clustered Alertmanagers wait `5s` for each other instead
+  of `15s`. A peer notifies what it held when its wait began, so after another
+  peer sent a resolution it repeated the alert as firing, and a resolution
+  followed again.
 - `prometheus` role: `InstanceDown`, `PrometheusIsolated` and `ProbeFailed`
   keep firing for five minutes after the last failure. On a lossy link scrapes
   and probes fail and pass in turn, and each such alert fired and resolved
