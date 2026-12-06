@@ -8,3 +8,9 @@ basic_users: {}
 # existing config would start being read as Jinja. A rendered config is kept
 # out of `--diff` output.
 nginx_config_template: false
+
+# Template on the controller with the body of a top-level `stream {}` block
+# (maps, upstreams, TCP/UDP servers), rendered to /etc/nginx/stream.conf. The
+# stream module package is installed with it. Empty: no stream block, and a
+# stream.conf left from before is removed.
+nginx_stream_config: ""

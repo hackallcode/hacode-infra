@@ -1,2 +1,3 @@
 nginx_user: "www-data"
 nginx_group: "www-data"
+nginx_stream_package: "libnginx-mod-stream"

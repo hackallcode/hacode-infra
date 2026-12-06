@@ -15,6 +15,13 @@
     state: "present"
   register: "nginx_pkg"
 
+- name: "Install the stream module"
+  tags: ["package"]
+  ansible.builtin.package:
+    name: "{{ nginx_stream_package }}"
+    state: "present"
+  when: "nginx_stream_config | length > 0"
+
 - name: "Enable nginx on boot"
   tags: ["package"]
   ansible.builtin.systemd:

@@ -44,6 +44,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   two minutes.
 - `nginx` role: `nginx_config_template` renders the vhost config through
   Jinja, so it can use vault values.
+- `nginx` role: `nginx_stream_config` names a template with the body of a
+  top-level `stream {}` block, e.g. to route TLS on a shared port by SNI; the
+  role installs the stream module with it and removes the block when it is
+  empty again.
 - `certbot` role: `certbot_deploy_hook` is also installed into
   `renewal-hooks/deploy`, so it reaches certificates issued before it was set.
 - `headscale` role: `headscale_oidc_wait` holds headscale's start for up to
@@ -136,6 +140,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   and `ProbeFailed` for each probe. Cut off itself, it reported every other
   host and endpoint down, and with its own route to the receiver those were the
   only alerts that arrived.
+- `nginx` role: on the Debian family `nginx.conf` loads dynamic modules from
+  `/etc/nginx/modules-enabled`. It read only the EL module directory, so no
+  packaged module was loaded there.
 
 ## [0.5.0] - 2026-11-08
 

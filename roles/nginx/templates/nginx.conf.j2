@@ -8,11 +8,21 @@ error_log /var/log/nginx/error.log;
 pid /run/nginx.pid;
 
 # Load dynamic modules. See /usr/share/doc/nginx/README.dynamic.
+{% if ansible_os_family == 'Debian' %}
+include /etc/nginx/modules-enabled/*.conf;
+{% else %}
 include /usr/share/nginx/modules/*.conf;
+{% endif %}
 
 events {
     worker_connections 1024;
 }
+{% if nginx_stream_config %}
+
+stream {
+    include /etc/nginx/stream.conf;
+}
+{% endif %}
 
 http {
 	# Basic Settings

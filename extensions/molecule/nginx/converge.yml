@@ -12,6 +12,8 @@
       ansible.builtin.include_role:
         name: "hacode.infra.nginx"
         tasks_from: "install"
+      vars:
+        nginx_stream_config: "stream.conf.j2"
 
     - name: "Upload a vhost config as is"
       ansible.builtin.include_role:
