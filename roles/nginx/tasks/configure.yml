@@ -18,6 +18,25 @@
     mode: "u=rwX,g=rX,o="
   register: "nginx_main_config"
 
+- name: "Upload stream config"
+  tags: ["configure"]
+  ansible.builtin.template:
+    src: "{{ nginx_stream_config }}"
+    dest: "/etc/nginx/stream.conf"
+    owner: "{{ nginx_user }}"
+    group: "{{ nginx_group }}"
+    mode: "u=rw,g=r,o="
+  when: "nginx_stream_config | length > 0"
+  register: "nginx_stream_upload"
+
+- name: "Remove stream config"
+  tags: ["configure"]
+  ansible.builtin.file:
+    path: "/etc/nginx/stream.conf"
+    state: "absent"
+  when: "nginx_stream_config | length == 0"
+  register: "nginx_stream_remove"
+
 - name: "Upload nginx config defaults"
   tags: ["configure"]
   ansible.posix.synchronize:
@@ -46,4 +65,7 @@
     file: "reload.yml"
     apply:
       tags: ["configure"]
-  when: "nginx_main_config is changed or nginx_default_config is changed or (force | default(false) | bool)"
+  when: >-
+    nginx_main_config is changed or nginx_default_config is changed
+    or nginx_stream_upload is changed or nginx_stream_remove is changed
+    or (force | default(false) | bool)

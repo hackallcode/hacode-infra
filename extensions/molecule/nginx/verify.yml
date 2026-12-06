@@ -16,6 +16,13 @@
       changed_when: false
       failed_when: "nginx_enabled.stdout.strip() != 'enabled'"
 
+    - name: "Gather installed packages"
+      ansible.builtin.package_facts:
+
+    - name: "Stream module is installed with nginx_stream_config"
+      ansible.builtin.assert:
+        that: "'nginx-mod-stream' in ansible_facts.packages or 'libnginx-mod-stream' in ansible_facts.packages"
+
     - name: "Www directory exists"
       ansible.builtin.stat:
         path: "/var/www"
