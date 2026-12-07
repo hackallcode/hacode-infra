@@ -42,8 +42,8 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   Rules in `alertmanager_inhibit_rules` are kept after it.
 - `prometheus` role: `ProbeFailed` fires when a blackbox probe has failed for
   two minutes. A probe target labelled with the `instance_name` of the host
-  that serves it stays quiet while that host's `node` scrape is down, as
-  `InstanceDown` already names the host.
+  that serves it stays quiet while `InstanceDown` fires for that host's `node`
+  job, as that alert already names the host.
 - `nginx` role: `nginx_config_template` renders the vhost config through
   Jinja, so it can use vault values.
 - `nginx` role: `nginx_stream_config` names a template with the body of a
@@ -137,11 +137,11 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `prometheus` role: the stale rule cleanup also removes `*.rules` files from
   `/etc/prometheus/rules`, which Prometheus loads next to `*.yml`; a leftover
   copy kept an older version of a rule firing.
-- `prometheus` role: a Prometheus that reaches none of the hosts it watches
-  raises one `PrometheusIsolated` instead of `InstanceDown` for each of them
-  and `ProbeFailed` for each probe. Cut off itself, it reported every other
-  host and endpoint down, and with its own route to the receiver those were the
-  only alerts that arrived.
+- `prometheus` role: a Prometheus whose `node` scrapes all fail, reaching
+  none of the hosts it watches, raises one `PrometheusIsolated` instead of
+  `InstanceDown` for each of them and `ProbeFailed` for each probe. Cut off
+  itself, it reported every other host and endpoint down, and with its own
+  route to the receiver those were the only alerts that arrived.
 - `nginx` role: on the Debian family `nginx.conf` loads dynamic modules from
   `/etc/nginx/modules-enabled`. It read only the EL module directory, so no
   packaged module was loaded there.

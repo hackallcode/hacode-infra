@@ -65,6 +65,13 @@ A project rule reads well with a `category` label (`memory`, `cpu`, `disk`, `net
 `mesh`, `monitoring`) and a `description` that names the host and the value. A route with `group_by: []` puts all it
 routes into one group, so each message shows everything that fires.
 
+## Scrape labels
+
+The bundled rules know a host by the `node` scrape job, with an `instance_name` label on each target. When every
+`node` target fails, the Prometheus is the one cut off: it raises `PrometheusIsolated` and holds back its other host and
+probe alerts. A blackbox probe target labelled with the `instance_name` of the host that serves it stays quiet while
+`InstanceDown` fires for that host's `node` job, and its item shows the host's emoji.
+
 ## Example
 
 ```yaml

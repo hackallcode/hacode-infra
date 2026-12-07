@@ -2,12 +2,12 @@ groups:
   - name: "probes"
     rules:
       - alert: "ProbeFailed"
-        # A probe labelled with the instance_name of the host serving it stays quiet while InstanceDown names that host.
+        # A probe labelled with the instance_name of its host stays quiet while InstanceDown fires, not on one lost scrape.
         # A Prometheus cut off from every host it watches fails its probes too; PrometheusIsolated covers it.
         expr: >-
           probe_success == 0
-          unless on(instance_name) up{job="node"} == 0
-          unless on() max(up{instance_name!=""}) == 0
+          unless on(instance_name) ALERTS{alertname="InstanceDown",alertstate="firing",job="node"}
+          unless on() max(up{job="node"}) == 0
         for: "2m"
         keep_firing_for: "5m"
         labels:
