@@ -41,7 +41,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   and mountpoint, and a bundled alert with both severities sends one message.
   Rules in `alertmanager_inhibit_rules` are kept after it.
 - `prometheus` role: `ProbeFailed` fires when a blackbox probe has failed for
-  two minutes.
+  two minutes. A probe target labelled with the `instance_name` of the host
+  that serves it stays quiet while that host's `node` scrape is down, as
+  `InstanceDown` already names the host.
 - `nginx` role: `nginx_config_template` renders the vhost config through
   Jinja, so it can use vault values.
 - `nginx` role: `nginx_stream_config` names a template with the body of a
