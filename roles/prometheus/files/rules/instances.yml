@@ -7,7 +7,7 @@ groups:
         expr: >-
           up == 0
           unless on(job, instance_name) (up{job="headscale"} and on(instance_name) failover_leader{service="headscale"} == 0)
-          unless on() max(up{instance_name!=""}) == 0
+          unless on() max(up{job="node"}) == 0
         for: "1m"
         keep_firing_for: "5m"
         labels:
@@ -18,7 +18,7 @@ groups:
           description: "{{ $labels.job }} on {{ $labels.instance_name }} does not answer."
 
       - alert: "PrometheusIsolated"
-        expr: 'max(up{instance_name!=""}) == 0'
+        expr: 'max(up{job="node"}) == 0'
         for: "1m"
         keep_firing_for: "5m"
         labels:

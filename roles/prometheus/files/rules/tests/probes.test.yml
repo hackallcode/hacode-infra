@@ -1,4 +1,5 @@
 rule_files:
+  - ../instances.yml
   - ../probes.yml
 
 evaluation_interval: 1m
@@ -26,14 +27,64 @@ tests:
               summary: "A probed endpoint does not answer."
               description: "https://mesh.example.com/version does not answer."
 
-  # Prometheus не достаёт ни до одного хоста → его пробы молчат
+  # Prometheus не достаёт ни до одного хоста → его пробы молчат, и размеченная тоже, хотя blackbox_exporter отвечает
   - interval: 1m
     input_series:
-      - series: 'probe_success{job="probe",instance="https://mesh.example.com/version"}'
+      - series: 'probe_success{job="probe",instance="https://mesh.example.com/version",instance_name="testhost"}'
         values: "1 0 0 0 0"
+      - series: 'up{job="probe",instance="https://mesh.example.com/version",instance_name="testhost"}'
+        values: "1 1 1 1 1"
       - series: 'up{job="node",instance_name="testhost"}'
         values: "1 0 0 0 0"
     alert_rule_test:
       - eval_time: 4m
         alertname: ProbeFailed
         exp_alerts: []
+
+  # хост, который обслуживает пробу, недоступен → только InstanceDown; проба другого хоста по-прежнему алертит
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="probe",instance="https://mesh.example.com/version",instance_name="testhost"}'
+        values: "1 0 0 0 0"
+      - series: 'probe_success{job="probe",instance="https://other.example.com/",instance_name="otherhost"}'
+        values: "1 0 0 0 0"
+      - series: 'up{job="node",instance_name="testhost"}'
+        values: "1 0 0 0 0"
+      - series: 'up{job="node",instance_name="otherhost"}'
+        values: "1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ProbeFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: services
+              job: probe
+              instance: https://other.example.com/
+              instance_name: otherhost
+            exp_annotations:
+              summary: "A probed endpoint does not answer."
+              description: "https://other.example.com/ does not answer."
+
+  # node-скрейп хоста на канале с потерями то проходит, то нет, а эндпоинт лежит → ProbeFailed срабатывает
+  - interval: 30s
+    input_series:
+      - series: 'probe_success{job="probe",instance="https://mesh.example.com/version",instance_name="testhost"}'
+        values: "0x40"
+      - series: 'up{job="node",instance_name="testhost"}'
+        values: "1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1 0 1 1"
+      - series: 'up{job="node",instance_name="otherhost"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ProbeFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              category: services
+              job: probe
+              instance: https://mesh.example.com/version
+              instance_name: testhost
+            exp_annotations:
+              summary: "A probed endpoint does not answer."
+              description: "https://mesh.example.com/version does not answer."

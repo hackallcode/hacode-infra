@@ -52,9 +52,9 @@ host-1 has 6% of its memory available, not counting swap
 
 The header carries the emoji of each severity among the firing alerts and the emoji `alertmanager_instance_emojis` gives
 each of their hosts, then the count of those not `info`, which are events rather than state; with none firing it is ✅
-and the hosts. Items run oldest first, each with when the alert fired, or resolved, in the Alertmanager host's time
-zone, the emoji of its severity (✅ once resolved), of its host and of its `category` label, and below them its
-`description` annotation, or `summary` without one, less a final period.
+and the hosts. Items run oldest first, each with when the alert fired, also once it resolved, in the Alertmanager
+host's time zone, the emoji of its severity (✅ once resolved), of its host and of its `category` label, and below them
+its `description` annotation, or `summary` without one, less a final period.
 
 Prometheus servers that watch the same hosts each send their own copy of an alert. An `observer` label naming the
 server's host, set through `prometheus_alert_relabel_configs`, keeps the copies apart, so one that sees a host down and
@@ -64,6 +64,13 @@ observer that sees it. Without the label, the copies are one alert and the item 
 A project rule reads well with a `category` label (`memory`, `cpu`, `disk`, `network`, `host`, `clock`, `services`,
 `mesh`, `monitoring`) and a `description` that names the host and the value. A route with `group_by: []` puts all it
 routes into one group, so each message shows everything that fires.
+
+## Scrape labels
+
+The bundled rules know a host by the `node` scrape job, with an `instance_name` label on each target. When every
+`node` target fails, the Prometheus is the one cut off: it raises `PrometheusIsolated` and holds back its other host and
+probe alerts. A blackbox probe target labelled with the `instance_name` of the host that serves it stays quiet while
+`InstanceDown` fires for that host's `node` job, and its item shows the host's emoji.
 
 ## Example
 

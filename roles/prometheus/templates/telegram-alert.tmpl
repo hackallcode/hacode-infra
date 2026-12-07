@@ -20,7 +20,6 @@
 {{- range $i, $a := $alerts }}
 {{- if not (match (printf "\\|%d\\|" $i) $printed) }}
 {{- $at := $a.StartsAt.UTC.Format "2006-01-02T15:04:05.000" }}
-{{- if eq $a.Status "resolved" }}{{ $at = $a.EndsAt.UTC.Format "2006-01-02T15:04:05.000" }}{{ end }}
 {{- if or (eq $next -1) (lt $at $nextAt) }}{{ $next = $i }}{{ $nextAt = $at }}{{ end }}
 {{- end }}
 {{- end }}
@@ -30,7 +29,7 @@
 {{- range $j, $b := $alerts }}
 {{- if and (eq $b.Status $a.Status) (eq $text (or $b.Annotations.description $b.Annotations.summary)) }}{{ $printed = printf "%s%d|" $printed $j }}{{ end }}
 {{- end }}
-{{- $at := $a.StartsAt }}{{ if eq $a.Status "resolved" }}{{ $at = $a.EndsAt }}{{ end }}
+{{- $at := $a.StartsAt }}
 {{- $format := "15:04" }}{{ if gt (since $at).Hours 20.0 }}{{ $format = "02.01 15:04" }}{{ end }}
 {{- $observed := false }}{{ range $alerts }}{{ if and .Labels.observer (eq .Status $a.Status) (eq $text (or .Annotations.description .Annotations.summary)) }}{{ $observed = true }}{{ end }}{{ end }}
 
