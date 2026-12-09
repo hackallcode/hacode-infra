@@ -102,7 +102,7 @@
   tags: ["package"]
   ansible.builtin.package:
     name:
-      - "util-linux-user"
+      - "{{ 'util-linux' if ansible_distribution_major_version | int >= 10 else 'util-linux-user' }}"
       - "yum-utils"
       - "python3"
       - "python3-pip"
