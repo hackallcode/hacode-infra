@@ -69,7 +69,6 @@
 
 - name: "Preserve the hostname across cloud-init boots"
   tags: ["hostname"]
-  when: "machine_preserve_hostname | bool"
   block:
     - name: "Check for cloud-init configuration"
       ansible.builtin.stat:

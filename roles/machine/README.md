@@ -10,7 +10,7 @@ off by default.
 |-------------------------------|---------|----------------------------------------------------------------------------|
 | `machine_users_enabled`       | `true`  | create users from `machine_users`, install SSH keys, remove bootstrap user |
 | `machine_ssh_enabled`         | `true`  | harden sshd via `sshd_config.d/00-hacode.conf`: disable root login, password auth, keepalives; drop `machine_ssh_dropins` fragments |
-| `machine_system_enabled`      | `true`  | hostname + aliases in /etc/hosts, locale, motd, /usr/local/bin in PATH     |
+| `machine_system_enabled`      | `true`  | hostname (kept by cloud-init on boot) + aliases in /etc/hosts, locale, motd, /usr/local/bin in PATH |
 | `machine_swap_enabled`        | `true`  | swap file at `/swapfile` (size configurable)                               |
 | `machine_disks_enabled`       | `true`  | mount extra block devices listed in `machine_disks` via fstab (no-op when `machine_disks` is empty) |
 | `machine_packages_enabled`    | `true`  | upgrade + install curated package set                                      |
@@ -57,7 +57,6 @@ root_password_update: "always"  # root pre-exists, so on_create would never appl
 
 # System
 hostname: "{{ inventory_hostname }}"
-machine_preserve_hostname: false  # true -> cloud-init keeps `hostname` on boot
 hostname_aliases: []           # extra /etc/hosts aliases; auto-derived from `server_names`
 # when that var is defined (shared with hacode.infra.certificate)
 locale_lang: "en_US.UTF-8"
