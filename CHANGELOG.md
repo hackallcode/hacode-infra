@@ -111,6 +111,8 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- `machine` role: EL10 hosts get `chsh` from `util-linux`. EL10 has no
+  `util-linux-user`, and asking for it failed the `package` step.
 - `prometheus` role: clustered Alertmanagers wait `5s` for each other instead
   of `15s`. A peer notifies what it held when its wait began, so after another
   peer sent a resolution it repeated the alert as firing, and a resolution
