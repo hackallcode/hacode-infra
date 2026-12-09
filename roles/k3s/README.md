@@ -15,7 +15,8 @@ Install k3s server and agent nodes; fetch and rewrite kubeconfig to the controll
 | `k3s_resolv_conf` | `[]` | upstream nameservers for kubelet `--resolv-conf` (what CoreDNS forwards to). Set on nodes with a local stub resolver (systemd-resolved / NM dnsmasq → `127.0.0.1`), where k3s otherwise falls back to hardcoded `8.8.8.8` + an IPv6 resolver that dead-ends on IPv4-only hosts. Writes `k3s_resolv_conf_path` and adds `resolv-conf:` to `config.yaml`; a change restarts k3s. Empty → k3s default |
 | `k3s_resolv_conf_path` | `/etc/rancher/k3s/resolv.conf` | where the curated resolv.conf is written when `k3s_resolv_conf` is set |
 | `k3s_node_ip` | `{{ ansible_host }}` | kubelet `--node-ip` (+ apiserver `--advertise-address` on servers). Preflight probes local NICs and silently falls back to k3s auto-detect if the address isn't bound locally (cloud-droplet case: `ansible_host` is a floating / NAT'd public IP). Set to `""` to skip the probe |
-| `k3s_node_name` | `{{ hostname \| default(inventory_hostname) }}` | name the node is registered under, used by the `cordon` / `uncordon` / `drain` / `reboot` / `delete` entrypoints; k3s registers by OS hostname |
+| `k3s_node_name` | `{{ hostname \| default(inventory_hostname) }}` | registered name used by the `cordon`, `uncordon`, `drain`, `reboot`, and `delete` entrypoints |
+| `k3s_pin_node_name` | `false` | persist `k3s_node_name` in the K3s configuration and use it to apply labels and taints |
 | `k3s_drain_args` | `[--ignore-daemonsets, --delete-emptydir-data]` | flags for `kubectl drain`; without them drain refuses to evict DaemonSet pods and to discard `emptyDir` data |
 | `k3s_drain_timeout` | `600s` | how long `kubectl drain` waits for the eviction |
 | `k3s_reboot_timeout` | `600` | how long `ansible.builtin.reboot` waits for the node to come back after `systemctl reboot` in the `reboot` entrypoint (seconds) |
@@ -76,6 +77,14 @@ registration rather than through `kubelet --node-labels` / `--node-taint`
 because kubelet refuses to self-assign labels/taints in the `kubernetes.io` /
 `k8s.io` namespaces (it would crash-loop the service). Apply non-restricted
 labels via kubectl too, for consistency.
+
+## Changing a node's OS hostname
+
+Set `k3s_node_name` to the existing name from `kubectl get nodes` and enable
+`k3s_pin_node_name`. Run the install playbook for that host with
+`--tags node-name --skip-tags always` before applying the new OS hostname.
+This writes `/etc/rancher/k3s/config.yaml.d/90-node-name.yaml` without restarting
+k3s. Keep the existing registered name in the inventory after the change.
 
 ## Example
 

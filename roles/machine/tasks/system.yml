@@ -67,6 +67,24 @@
     mode: "0644"
   when: "ansible_os_family == 'Debian'"
 
+- name: "Preserve the hostname across cloud-init boots"
+  tags: ["hostname"]
+  when: "machine_preserve_hostname | bool"
+  block:
+    - name: "Check for cloud-init configuration"
+      ansible.builtin.stat:
+        path: "/etc/cloud/cloud.cfg.d"
+      register: "machine_cloud_config"
+
+    - name: "Keep the configured hostname on cloud-init boots"
+      ansible.builtin.copy:
+        dest: "/etc/cloud/cloud.cfg.d/zz-preserve-hostname.cfg"
+        content: "preserve_hostname: true\n"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+      when: "machine_cloud_config.stat.isdir | default(false)"
+
 - name: "Set a hostname"
   tags: ["hostname"]
   ansible.builtin.hostname:

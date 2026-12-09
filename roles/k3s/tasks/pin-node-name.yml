@@ -1,0 +1,21 @@
+- name: "Persist the registered k3s node name"
+  tags: ["install", "node-name"]
+  when: "k3s_pin_node_name | bool"
+  block:
+    - name: "Create the k3s configuration drop-in directory"
+      ansible.builtin.file:
+        path: "/etc/rancher/k3s/config.yaml.d"
+        state: "directory"
+        owner: "root"
+        group: "root"
+        mode: "0700"
+      register: "k3s_node_name_directory"
+
+    - name: "Pin the registered k3s node name"
+      ansible.builtin.copy:
+        dest: "/etc/rancher/k3s/config.yaml.d/90-node-name.yaml"
+        content: "{{ {'node-name': k3s_node_name} | to_nice_yaml }}"
+        owner: "root"
+        group: "root"
+        mode: "0600"
+      when: "not ansible_check_mode or not k3s_node_name_directory.changed"

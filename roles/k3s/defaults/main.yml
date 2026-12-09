@@ -40,6 +40,9 @@ k3s_node_ip: "{{ ansible_host }}"
 # pin this.
 k3s_node_name: "{{ hostname | default(inventory_hostname) }}"
 
+# Preserve the registered name when the OS hostname changes.
+k3s_pin_node_name: false
+
 # Flags for `kubectl drain`. Both are needed on any cluster that runs a CNI,
 # a CSI driver or a log shipper: drain refuses to evict DaemonSet pods and
 # refuses to discard `emptyDir` data unless it is told to.
