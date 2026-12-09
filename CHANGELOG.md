@@ -79,6 +79,12 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   many upstreams share one hostname and the Worker is no open proxy; the
   Telegram Bot API of listed bots is one such upstream. The upload is tagged
   with a hash of what went up, so a rerun with nothing changed writes nothing.
+- `machine` role: `machine_preserve_hostname` tells cloud-init to keep the
+  hostname the role sets, which it otherwise resets from the instance metadata
+  on boot.
+- `k3s` role: `k3s_pin_node_name` writes `k3s_node_name` into the k3s config,
+  so a node keeps its registered name when its OS hostname changes; the README
+  has the order of steps for renaming a host in a cluster.
 
 ### Changed
 
@@ -147,6 +153,8 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `nginx` role: on the Debian family `nginx.conf` loads dynamic modules from
   `/etc/nginx/modules-enabled`. It read only the EL module directory, so no
   packaged module was loaded there.
+- `k3s` role: a label already on the node no longer reports a change. kubectl
+  answers `not labeled` then, which matched `labeled` too.
 
 ## [0.5.0] - 2026-11-08
 

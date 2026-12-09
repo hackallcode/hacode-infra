@@ -51,6 +51,12 @@ platforms:
 provisioner:
   name: "ansible"
   inventory:
+    host_vars:
+      rocky10:
+        k3s_pin_node_name: true
+        k3s_node_name: "molecule-rocky-node"
+        k3s_node_labels:
+          molecule: "pinned"
     group_vars:
       all:
         # `ansible_host` defaults to `inventory_hostname` for community.docker,

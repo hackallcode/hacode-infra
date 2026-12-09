@@ -23,3 +23,17 @@
         path: "/etc/systemd/system/k3s.service"
       register: "k3s_unit"
       failed_when: "not k3s_unit.stat.exists"
+
+    - name: "The pinned node registers and receives its label"
+      ansible.builtin.command:
+        argv:
+          - "/usr/local/bin/k3s"
+          - "kubectl"
+          - "get"
+          - "node"
+          - "molecule-rocky-node"
+          - "--output=jsonpath={.metadata.labels.molecule}"
+      register: "pinned_node"
+      changed_when: false
+      failed_when: "pinned_node.rc != 0 or pinned_node.stdout != 'pinned'"
+      when: "inventory_hostname == 'rocky10'"

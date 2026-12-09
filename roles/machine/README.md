@@ -57,6 +57,7 @@ root_password_update: "always"  # root pre-exists, so on_create would never appl
 
 # System
 hostname: "{{ inventory_hostname }}"
+machine_preserve_hostname: false  # true -> cloud-init keeps `hostname` on boot
 hostname_aliases: []           # extra /etc/hosts aliases; auto-derived from `server_names`
 # when that var is defined (shared with hacode.infra.certificate)
 locale_lang: "en_US.UTF-8"

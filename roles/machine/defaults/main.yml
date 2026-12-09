@@ -122,6 +122,12 @@ machine_password_update: "on_create"
 # ===== System / hostname =====
 hostname: "{{ inventory_hostname }}"
 
+# Have cloud-init keep `hostname` instead of resetting it from the instance
+# metadata on boot. Written to `/etc/cloud/cloud.cfg.d/zz-preserve-hostname.cfg`,
+# which sorts after the image's own drop-ins; skipped on hosts without
+# cloud-init.
+machine_preserve_hostname: false
+
 # Extra /etc/hosts aliases pointing at ansible_host. Useful when the host
 # answers to multiple DNS names. When `server_names` is defined (shared with
 # the certificate role), its `name` attributes are picked up automatically.

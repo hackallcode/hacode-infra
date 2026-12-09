@@ -37,8 +37,17 @@ k3s_node_ip: "{{ ansible_host }}"
 # uncordon / drain / reboot / delete entrypoints. k3s registers a node by
 # its OS hostname, which the `machine` role sets from `hostname`; inventories
 # that skip that role and leave the image's own hostname in place have to
-# pin this.
+# set this.
 k3s_node_name: "{{ hostname | default(inventory_hostname) }}"
+
+# Register the node as `k3s_node_name` instead of its OS hostname, so a later
+# hostname change keeps the node object, its labels and its pods. Written to
+# `/etc/rancher/k3s/config.yaml.d/90-node-name.yaml` without a k3s restart;
+# k3s picks it up on its next start. On a node already registered under
+# another name that start registers a second node, so set `k3s_node_name` to
+# the name `kubectl get nodes` shows before enabling this. `false` removes the
+# file.
+k3s_pin_node_name: false
 
 # Flags for `kubectl drain`. Both are needed on any cluster that runs a CNI,
 # a CSI driver or a log shipper: drain refuses to evict DaemonSet pods and

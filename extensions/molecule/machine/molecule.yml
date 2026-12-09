@@ -59,6 +59,7 @@ provisioner:
         machine_users_enabled: true
         machine_ssh_enabled: true
         machine_system_enabled: true
+        machine_preserve_hostname: true
         machine_journald_enabled: true
 
         machine_swap_enabled: false
