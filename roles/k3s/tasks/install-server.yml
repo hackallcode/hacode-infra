@@ -6,6 +6,8 @@
 
 - ansible.builtin.import_tasks: "preflight.yml"
 
+- ansible.builtin.import_tasks: "pin-node-name.yml"
+
 - ansible.builtin.import_tasks: "_peers.yml"
 
 - name: "Open k3s server ports in firewall (RHEL only)"
@@ -322,7 +324,7 @@
   ansible.builtin.set_fact:
     k3s_apply_labels: "{{ _user_labels }}"
     k3s_apply_taints: "{{ _cp_taint + k3s_node_taints }}"
-    k3s_node_kubectl_name: "{{ ansible_hostname | lower }}"
+    k3s_node_kubectl_name: "{{ (k3s_node_name if k3s_pin_node_name | bool else ansible_hostname) | lower }}"
 
 - name: "Wait for this server node to register in the cluster"
   tags: ["install", "labels", "taints"]
@@ -353,7 +355,9 @@
       - "--overwrite"
   loop: "{{ k3s_apply_labels }}"
   register: "k3s_label_res"
-  changed_when: "'labeled' in (k3s_label_res.stdout | default(''))"
+  changed_when:
+    - "' labeled' in (k3s_label_res.stdout | default(''))"
+    - "' not labeled' not in (k3s_label_res.stdout | default(''))"
 
 - name: "Apply node taints via k3s kubectl"
   tags: ["install", "taints"]

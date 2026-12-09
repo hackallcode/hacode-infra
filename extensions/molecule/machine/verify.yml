@@ -12,6 +12,12 @@
           PermitTTY no
 
   tasks:
+    - name: "Cloud-init preserves the configured hostname"
+      ansible.builtin.slurp:
+        src: "/etc/cloud/cloud.cfg.d/zz-preserve-hostname.cfg"
+      register: "cloud_init_hostname"
+      failed_when: "not (cloud_init_hostname.content | b64decode | from_yaml).preserve_hostname"
+
     - name: "Custom user exists"
       ansible.builtin.command: "id molecule"
       register: "id_user"

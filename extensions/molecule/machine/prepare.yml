@@ -5,6 +5,12 @@
   become: true
   gather_facts: true
   tasks:
+    - name: "Create a cloud-init configuration directory"
+      ansible.builtin.file:
+        path: "/etc/cloud/cloud.cfg.d"
+        state: "directory"
+        mode: "0755"
+
     - name: "Install sshd, sudo and cronie on RHEL family"
       ansible.builtin.dnf:
         name:
