@@ -44,6 +44,16 @@
         that: "(prefs.stdout | from_json).RunWebClient"
         quiet: true
 
+    - name: "Peer relay server is on"
+      ansible.builtin.assert:
+        that: "(prefs.stdout | from_json).RelayServerPort | default(0) == 40000"
+        quiet: true
+
+    - name: "Peer relay port is open"
+      ansible.builtin.command: "firewall-cmd --query-port=40000/udp"
+      changed_when: false
+      when: "ansible_os_family == 'RedHat'"
+
     - name: "Forwarding is on"
       ansible.builtin.command: "sysctl -n net.ipv4.ip_forward"
       register: "forward"
