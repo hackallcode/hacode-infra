@@ -85,6 +85,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `k3s` role: `k3s_pin_node_name` writes `k3s_node_name` into the k3s config,
   so a node keeps its registered name when its OS hostname changes; the README
   has the order of steps for renaming a host in a cluster.
+- `tailscale` role: `tailscale_relay_server_port` runs a peer relay on the
+  node and opens its UDP port in firewalld, so peers without a direct path
+  relay over UDP instead of DERP's single TCP stream. The control server must
+  grant `tailscale.com/cap/relay` on the node to them.
 
 ### Changed
 
@@ -117,6 +121,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- `tailscale` role: `up` no longer passes `--webclient`, which `tailscale up`
+  rejects, so it failed on every node with `tailscale_metrics_enabled`; the
+  web client is set with `tailscale set` after `up`.
 - `machine` role: EL10 hosts get `chsh` from `util-linux`. EL10 has no
   `util-linux-user`, and asking for it failed the `package` step.
 - `prometheus` role: clustered Alertmanagers wait `5s` for each other instead

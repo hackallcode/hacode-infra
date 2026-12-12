@@ -10,8 +10,10 @@ one run by `hacode.infra.headscale` - with a one-off preauth key.
   `NeedsLogin`, ...).
   With `tailscale_metrics_enabled`, tailscaled serves its client metrics (`tailscaled_*`, bytes by `path`:
   `direct_ipv4`, `direct_ipv6`, `peer_relay_*`, `derp`) at `http://<tailnet IP>:5252/metrics` through its web client.
-- `up`: `tailscale up --reset` with `tailscale_login_server`, `tailscale_authkey` and `tailscale_up_args`. Run it for
-  nodes whose `tailscale_backend_state` isn't `Running`, or to re-apply the flags.
+  With `tailscale_relay_server_port`, the node runs a peer relay on that UDP port and opens it in firewalld.
+- `up`: `tailscale up --reset` with `tailscale_login_server`, `tailscale_authkey` and `tailscale_up_args`, then the
+  web client and the peer relay port again, which `--reset` turns off. Run it for nodes whose `tailscale_backend_state`
+  isn't `Running`, or to re-apply the flags.
 - `uninstall`: log out, remove the package, repository, firewalld rules and state.
 
 ## Variables
@@ -26,6 +28,7 @@ one run by `hacode.infra.headscale` - with a one-off preauth key.
 | `tailscale_exit_node` | `false` | `up`: `--advertise-exit-node`, forwarding on |
 | `tailscale_ip_forward` | `tailscale_exit_node` | enable IPv4/IPv6 forwarding (exit node, subnet routes) |
 | `tailscale_metrics_enabled` | `false` | serve tailscaled's client metrics at `<tailnet IP>:5252/metrics` (`tailscale set --webclient`); the web interface comes with them |
+| `tailscale_relay_server_port` | `""` | UDP port of a peer relay on this node (`tailscale set --relay-server-port`), opened in firewalld; the control server must grant `tailscale.com/cap/relay` on the node to the peers; `""` - off |
 | `tailscale_login_server` | `""` | `up`: control server URL |
 | `tailscale_authkey` | `""` | `up`: one-off preauth key, never stored; a tagged key tags the node |
 | `tailscale_hostname` | `inventory_hostname` | `up`: node name |

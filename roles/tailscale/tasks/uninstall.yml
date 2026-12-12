@@ -41,6 +41,14 @@
         permanent: true
         immediate: true
 
+    - name: "Close the peer relay port"
+      ansible.posix.firewalld:
+        port: "{{ tailscale_relay_server_port }}/udp"
+        state: "disabled"
+        permanent: true
+        immediate: true
+      when: "tailscale_relay_server_port | string | length > 0"
+
     - name: "Remove rich rules from its zone"
       ansible.posix.firewalld:
         zone: "{{ tailscale_firewalld_zone }}"

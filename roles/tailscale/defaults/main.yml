@@ -23,6 +23,9 @@ tailscale_ip_forward: "{{ tailscale_exit_node }}"
 # interface on that port, so the tailnet policy decides who reaches it.
 tailscale_metrics_enabled: false
 
+# "" - off; peers use the relay only with the `tailscale.com/cap/relay` grant on this node.
+tailscale_relay_server_port: ""
+
 # ===== up =====
 tailscale_login_server: ""
 # One-off preauth key; never stored. A tagged key tags the node (headscale

@@ -21,9 +21,17 @@
           '--hostname=' ~ tailscale_hostname,
           '--timeout=60s', '--accept-risk=lose-ssh']
          + (['--advertise-exit-node'] if tailscale_exit_node | bool else [])
-         + (['--webclient'] if tailscale_metrics_enabled | bool else [])
          + (['--force-reauth'] if (_tailscale_prefs.stdout | from_json).ControlURL not in ['', tailscale_login_server]
             else [])
          + tailscale_up_args }}
   changed_when: true
   no_log: true
+
+# up has no flags for these, and --reset turns them off.
+- name: "Restore the settings only tailscale set takes"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['tailscale', 'set', '--webclient=' ~ (tailscale_metrics_enabled | bool | lower)]
+         + (['--relay-server-port=' ~ tailscale_relay_server_port]
+            if tailscale_relay_server_port | string | length > 0 else []) }}
+  changed_when: true
