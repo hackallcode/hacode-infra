@@ -16,9 +16,9 @@
 - name: "Resolve Alertmanager template files"
   tags: ["install"]
   ansible.builtin.set_fact:
-    _am_template_files: >-
-      {{ ([role_path ~ '/templates/*.tmpl'] if alertmanager_bundled_templates_enabled else [])
-         + alertmanager_extra_template_files }}
+    _am_template_files: "{{ alertmanager_extra_template_files }}"
+    _am_rendered_templates: >-
+      {{ ['instance-emojis.tmpl'] + (['telegram-alert.tmpl'] if alertmanager_bundled_templates_enabled else []) }}
     _am_inhibit_rules: >-
       {{ ([{'source_matchers': ['severity="critical"'],
             'target_matchers': ['severity="warning"'],
@@ -66,19 +66,22 @@
       diff: false
 
 # Rendered on the host: the upstream role copies templates verbatim.
-- name: "Install Alertmanager instance emojis template"
+- name: "Install rendered Alertmanager templates"
   tags: ["install"]
   ansible.builtin.template:
-    src: "instance-emojis.tmpl.j2"
-    dest: "/etc/alertmanager/templates/instance-emojis.tmpl"
+    src: "{{ item }}.j2"
+    dest: "/etc/alertmanager/templates/{{ item }}"
     variable_start_string: "[["
     variable_end_string: "]]"
     block_start_string: "[%"
     block_end_string: "%]"
+    comment_start_string: "[#"
+    comment_end_string: "#]"
     owner: "root"
     group: "root"
     mode: "0644"
-  register: "instance_emojis_template"
+  loop: "{{ _am_rendered_templates }}"
+  register: "_am_rendered"
 
 # Every `*.tmpl` there is loaded, so a leftover one can redefine a bundled template.
 - name: "List Alertmanager template files on host"
@@ -103,7 +106,7 @@
           | map('regex_replace', '^', '/etc/alertmanager/templates/')
           | list
         )
-      | reject('eq', '/etc/alertmanager/templates/instance-emojis.tmpl')
+      | reject('in', _am_rendered_templates | map('regex_replace', '^', '/etc/alertmanager/templates/') | list)
       | list
     }}
   register: "stale_templates_cleanup"
@@ -113,4 +116,4 @@
   ansible.builtin.systemd:
     name: "alertmanager"
     state: "reloaded"
-  when: "_am_templates is changed or stale_templates_cleanup is changed or instance_emojis_template is changed"
+  when: "_am_templates is changed or stale_templates_cleanup is changed or _am_rendered is changed"

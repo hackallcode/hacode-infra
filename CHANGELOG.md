@@ -130,6 +130,11 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   web client is set with `tailscale set` after `up`.
 - `machine` role: EL10 hosts get `chsh` from `util-linux`. EL10 has no
   `util-linux-user`, and asking for it failed the `package` step.
+- `prometheus` role: the Telegram message leaves out a resolved alert that
+  ended over a group interval ago. Prometheus resends a resolved alert for 15
+  minutes, so it stayed in the group and came back with a ✅ in every
+  notification of that time. `telegram-alert.tmpl` is rendered on the host
+  now, with the top-level `alertmanager_route.group_interval`.
 - `prometheus` role: `FailoverStale` and `NatsMetricsStale` measure the age
   of the metric at its last scrape rather than at evaluation. A Prometheus that
   stalled for two minutes evaluated its rules on samples taken before the

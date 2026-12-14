@@ -1,3 +1,10 @@
+[%- set _am_group_interval = alertmanager_route.group_interval | default('5m') -%]
+[%- set _ns = namespace(seconds=0) -%]
+[%- for _n, _unit in _am_group_interval | regex_findall('(\\d+)(ms|s|m|h|d)') -%]
+[%- set _ns.seconds = _ns.seconds + (_n | int) * {'ms': 0.001, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}[_unit] -%]
+[%- endfor -%]
+[#- A resolved alert that ended over a group interval ago already went out in an earlier notification. -#]
+[%- set _am_resolved_shown_seconds = (_ns.seconds + 15) | int -%]
 {{ define "telegram.default.message" }}
 {{- $alerts := .Alerts }}
 {{- $headed := .Alerts.Firing }}
@@ -18,7 +25,7 @@
 {{- range $alerts }}
 {{- $next := -1 }}{{ $nextAt := "" }}
 {{- range $i, $a := $alerts }}
-{{- if not (match (printf "\\|%d\\|" $i) $printed) }}
+{{- if and (not (match (printf "\\|%d\\|" $i) $printed)) (or (eq $a.Status "firing") (lt (since $a.EndsAt).Seconds [[ _am_resolved_shown_seconds ]].0)) }}
 {{- $at := $a.StartsAt.UTC.Format "2006-01-02T15:04:05.000" }}
 {{- if or (eq $next -1) (lt $at $nextAt) }}{{ $next = $i }}{{ $nextAt = $at }}{{ end }}
 {{- end }}
