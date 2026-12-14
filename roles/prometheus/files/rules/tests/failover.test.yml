@@ -161,3 +161,13 @@ tests:
             exp_annotations:
               summary: "A failover agent stopped running."
               description: "The headscale failover agent on a has not run for 5m 0s."
+
+  # свежие метрики и дыра в скрейпах (Prometheus подвис или потерял цель) → тишина
+  - interval: 1m
+    input_series:
+      - series: 'failover_last_tick_timestamp_seconds{job="node",instance_name="a",service="headscale"}'
+        values: "0 60 _ _ _"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: FailoverStale
+        exp_alerts: []

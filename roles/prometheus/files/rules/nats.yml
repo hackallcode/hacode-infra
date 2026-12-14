@@ -62,7 +62,8 @@ groups:
           description: "{{ $labels.stream }} on {{ $labels.instance_name }} is {{ $value | humanizePercentage }} full: at the limit its writes fail."
 
       - alert: "NatsMetricsStale"
-        expr: "time() - nats_metrics_timestamp_seconds > 120"
+        # Age as of the last scrape: a Prometheus that stalls or loses the target does not see it grow.
+        expr: "timestamp(nats_metrics_timestamp_seconds) - nats_metrics_timestamp_seconds > 120"
         labels:
           severity: "warning"
           category: "services"
