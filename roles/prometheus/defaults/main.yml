@@ -18,7 +18,7 @@ node_exporter_allowed_sources: []
 alertmanager_web_listen_ip: "127.0.0.1"
 alertmanager_web_listen_port: 9093
 
-# Ship the bundled `templates/*.tmpl` (it defines
+# Ship the bundled `telegram-alert.tmpl` (it defines
 # `telegram.default.message`). `false` leaves only
 # `alertmanager_extra_template_files`, for a project with its own
 # message layout under the same template name.

@@ -24,7 +24,7 @@ backend. Ships a curated set of alert rules under `files/rules/`.
 | `prometheus_am_custom_configs` | `[]` | extra AM target configs |
 | `prometheus_extra_rule_dirs` | `[]` | controller-side directories with extra `*.yml` rule files |
 | `prometheus_extra_target_dirs` | `[]` | controller-side directories with extra `*.yml` static target files |
-| `alertmanager_bundled_templates_enabled` | `true` | ship the bundled `templates/*.tmpl`; `false` keeps only `alertmanager_extra_template_files` |
+| `alertmanager_bundled_templates_enabled` | `true` | ship the bundled `telegram-alert.tmpl`; `false` keeps only `alertmanager_extra_template_files` |
 | `alertmanager_extra_template_files` | `[]` | controller-side globs of extra Alertmanager `*.tmpl` files |
 | `alertmanager_instance_emojis` | `{}` | emoji of a host in the Telegram header, by the `instance_name` label |
 | `alertmanager_cluster` | `{listen-address: ""}` | upstream gossip flags; in a cluster `peer-timeout` defaults to `5s`, so a peer does not repeat an alert resolved while it waited |
