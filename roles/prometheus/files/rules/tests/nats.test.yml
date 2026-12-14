@@ -150,3 +150,13 @@ tests:
             exp_annotations:
               summary: "NATS metrics stopped."
               description: "NATS metrics on a are 5m 0s old: see `systemctl status nats-metrics.timer` there."
+
+  # свежие метрики и дыра в скрейпах (Prometheus подвис или потерял цель) → тишина
+  - interval: 1m
+    input_series:
+      - series: 'nats_metrics_timestamp_seconds{job="node",instance_name="a"}'
+        values: "0 60 _ _ _"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: NatsMetricsStale
+        exp_alerts: []

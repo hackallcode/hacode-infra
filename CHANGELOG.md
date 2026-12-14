@@ -130,6 +130,11 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   web client is set with `tailscale set` after `up`.
 - `machine` role: EL10 hosts get `chsh` from `util-linux`. EL10 has no
   `util-linux-user`, and asking for it failed the `package` step.
+- `prometheus` role: `FailoverStale` and `NatsMetricsStale` measure the age
+  of the metric at its last scrape rather than at evaluation. A Prometheus that
+  stalled for two minutes evaluated its rules on samples taken before the
+  stall and reported every agent and NATS server stale for one round, on
+  hosts that were fine.
 - `prometheus` role: clustered Alertmanagers wait `5s` for each other instead
   of `15s`. A peer notifies what it held when its wait began, so after another
   peer sent a resolution it repeated the alert as firing, and a resolution

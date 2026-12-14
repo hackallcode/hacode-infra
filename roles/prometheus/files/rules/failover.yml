@@ -45,7 +45,8 @@ groups:
             minutes: see `journalctl -u failover@{{ $labels.service }}` there.
 
       - alert: "FailoverStale"
-        expr: "time() - failover_last_tick_timestamp_seconds > 120"
+        # Age as of the last scrape: a Prometheus that stalls or loses the target does not see it grow.
+        expr: "timestamp(failover_last_tick_timestamp_seconds) - failover_last_tick_timestamp_seconds > 120"
         labels:
           severity: "warning"
           category: "services"
