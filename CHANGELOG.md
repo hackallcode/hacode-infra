@@ -121,6 +121,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- `prometheus` role: `AliveCheck` reads `Monitoring is alive` on every server,
+  so the copies from servers with an `observer` label merge into one item with
+  each observer's emoji, rather than one item per server named by its
+  `environment` external label, which defaults to the host's FQDN.
 - `tailscale` role: `up` no longer passes `--webclient`, which `tailscale up`
   rejects, so it failed on every node with `tailscale_metrics_enabled`; the
   web client is set with `tailscale set` after `up`.
