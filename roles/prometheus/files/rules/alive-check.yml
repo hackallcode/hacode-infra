@@ -10,5 +10,5 @@ groups:
           severity: "info"
           category: "monitoring"
         annotations:
-          summary: "Prometheus is alive."
-          description: "{{ with $externalLabels.environment }}{{ . }}{{ else }}Prometheus{{ end }} is alive."
+          summary: "Monitoring is alive."
+          description: "Monitoring is alive."

@@ -20,8 +20,8 @@ tests:
               severity: info
               category: monitoring
             exp_annotations:
-              summary: "Prometheus is alive."
-              description: "Prometheus is alive."
+              summary: "Monitoring is alive."
+              description: "Monitoring is alive."
 
       # Понедельник 08:00 → не срабатывает
       - eval_time: 4d8h
