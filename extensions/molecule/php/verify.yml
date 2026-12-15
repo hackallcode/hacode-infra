@@ -50,3 +50,19 @@
       register: "phpfpm_user_cfg"
       changed_when: false
       failed_when: "'user = php' not in phpfpm_user_cfg.stdout"
+
+    - name: "Apply tmpfiles.d as a boot does"
+      ansible.builtin.command: "systemd-tmpfiles --create"
+      changed_when: false
+      failed_when: false
+
+    - name: "Find the session dir"
+      ansible.builtin.stat:
+        path: "{{ '/var/lib/php/session' if ansible_facts.os_family == 'RedHat' else '/var/lib/php/sessions' }}"
+      register: "php_sessions"
+
+    - name: "The session dir still belongs to the pool user"
+      ansible.builtin.assert:
+        that:
+          - "php_sessions.stat.pw_name == 'php'"
+          - "php_sessions.stat.mode == '0750'"

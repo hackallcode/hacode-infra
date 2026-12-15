@@ -27,6 +27,16 @@
     group: "{{ php_group }}"
     mode: "u=rwX,g=rX,o="
 
+# The package's own tmpfiles.d entry gives the dir back to root:apache on every boot; `z` lines run after it.
+- name: "Keep the owner of PHP sessions over reboots"
+  tags: ["user"]
+  ansible.builtin.copy:
+    dest: "/etc/tmpfiles.d/php-session-owner.conf"
+    content: "z {{ php_session_dir }} 0750 {{ php_user }} {{ php_group }} -\n"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
 - name: "Change PHP user in config"
   tags: ["user"]
   ansible.builtin.lineinfile:
