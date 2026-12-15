@@ -5,6 +5,9 @@ on:
     branches: ["main", "master"]
   pull_request:
     branches: ["main", "master"]
+  schedule:
+    # The collection cache is keyed by ISO week: fill it on master, where every PR can read it, as the week starts.
+    - cron: "5 0 * * 1"
   workflow_dispatch: {}
 
 permissions:
@@ -15,17 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sanity:
-    name: "ansible sanity + lint"
+  checks:
+    name: "lint + unit tests + build"
     runs-on: "ubuntu-latest"
-    strategy:
-      matrix:
-        ansible:
-          - "stable-2.16"
-          - "stable-2.17"
-          - "stable-2.18"
-          - "stable-2.19"
-          - "stable-2.20"
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -37,29 +32,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: "Install ansible-core and tools"
-        run: |
-          python -m pip install --upgrade pip
-          pip install \
-            "https://github.com/ansible/ansible/archive/${{ matrix.ansible }}.tar.gz" \
-            ansible-lint yamllint
-
-      - name: "Install collection dependencies"
-        # --no-cache: a transient Galaxy error leaves a half-written response-cache
-        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
-        run: |
-          ansible-galaxy collection install --no-cache \
-            ansible.posix community.general community.docker \
-            community.mysql community.crypto kubernetes.core \
-            prometheus.prometheus
+      - name: "Install ansible-core and yamllint"
+        run: "pip install ansible-core yamllint"
 
       - name: "yamllint"
         working-directory: "ansible_collections/hacode/infra"
         run: "yamllint ."
-
-      - name: "ansible-lint"
-        working-directory: "ansible_collections/hacode/infra"
-        run: "ansible-lint"
 
       - name: "markdownlint"
         working-directory: "ansible_collections/hacode/infra"
@@ -80,42 +58,22 @@ jobs:
       - name: "Upload artifact"
         uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"  # v4.x
         with:
-          name: "hacode-infra-${{ matrix.ansible }}"
+          name: "hacode-infra"
           path: "ansible_collections/hacode/infra/dist/*.tar.gz"
           retention-days: 7
 
-  molecule:
-    name: "molecule (${{ matrix.scenario }})"
+  sanity:
+    name: "ansible-lint (${{ matrix.ansible }})"
     runs-on: "ubuntu-latest"
-    needs: ["sanity"]
     strategy:
       fail-fast: false
       matrix:
-        scenario:
-          - "machine"
-          - "certificate"
-          - "gost"
-          - "derper"
-          - "nats"
-          - "etcd"
-          - "failover"
-          - "headscale"
-          - "nginx"
-          - "php"
-          - "certbot"
-          - "wireguard"
-          - "prometheus"
-          - "app"
-          - "docker"
-          - "gitlab_runner"
-          - "k3s"
-          - "k8s_addons"
-          - "maria_db"
-          - "postgres"
-          - "node_js"
-          - "singbox"
-          - "tailscale"
-          - "ssh_tunnel"
+        ansible:
+          - "stable-2.16"
+          - "stable-2.17"
+          - "stable-2.18"
+          - "stable-2.19"
+          - "stable-2.20"
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -127,14 +85,109 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: "Install test requirements"
-        working-directory: "ansible_collections/hacode/infra"
+      - name: "Install ansible-core and ansible-lint"
         run: |
-          python -m pip install --upgrade pip
-          pip install -r test-requirements.txt
+          pip install \
+            "https://github.com/ansible/ansible/archive/${{ matrix.ansible }}.tar.gz" \
+            ansible-lint
+
+      - name: "Get the ISO week for the collection cache key"
+        id: "week"
+        run: 'echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"'
+
+      - name: "Restore collection dependencies"
+        id: "collections"
+        uses: "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"  # v4.x
+        with:
+          path: "~/.ansible/collections"
+          key: >-
+            collections-${{ steps.week.outputs.week }}-${{
+            hashFiles('ansible_collections/hacode/infra/requirements.yml') }}
 
       - name: "Install collection dependencies"
+        if: "steps.collections.outputs.cache-hit != 'true'"
         working-directory: "ansible_collections/hacode/infra"
+        # --no-cache: a transient Galaxy error leaves a half-written response-cache
+        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
+        run: "ansible-galaxy collection install --no-cache -r requirements.yml"
+
+      - name: "ansible-lint"
+        working-directory: "ansible_collections/hacode/infra"
+        run: "ansible-lint"
+
+  molecule:
+    name: "molecule (${{ matrix.scenario }})"
+    runs-on: "ubuntu-latest"
+    strategy:
+      fail-fast: false
+      matrix:
+        # Longest first: GitHub runs 20 jobs at once and starts them in this order, so the short ones wait.
+        scenario:
+          - "prometheus"
+          - "machine"
+          - "k8s_addons"
+          - "postgres"
+          - "headscale"
+          - "maria_db"
+          - "derper"
+          - "machine_firewall"
+          - "php"
+          - "docker"
+          - "wireguard"
+          - "nginx"
+          - "ssh_tunnel"
+          - "certbot"
+          - "k3s"
+          - "etcd"
+          - "nats"
+          - "singbox"
+          - "app"
+          - "tailscale"
+          - "failover"
+          - "certificate"
+          - "gost"
+          - "gitlab_runner"
+          - "node_js"
+    steps:
+      - name: "Check out collection"
+        uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
+        with:
+          path: "ansible_collections/hacode/infra"
+
+      - name: "Set up Python"
+        uses: "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"  # v5.x
+        with:
+          python-version: "3.12"
+
+      # In the background, as it takes as long as the steps up to molecule. Molecule pulls whatever is missing.
+      - name: "Start pulling the platform images"
+        working-directory: "ansible_collections/hacode/infra/extensions/molecule/${{ matrix.scenario }}"
+        run: |
+          sed -n 's/^ *image: "\(.*\)"$/\1/p' molecule.yml | sort -u |
+            nohup xargs -P 4 -n 1 docker pull --quiet > /dev/null 2>&1 &
+
+      - name: "Install test requirements"
+        working-directory: "ansible_collections/hacode/infra"
+        run: "pip install -r test-requirements.txt"
+
+      - name: "Get the ISO week for the collection cache key"
+        id: "week"
+        run: 'echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"'
+
+      - name: "Restore collection dependencies"
+        id: "collections"
+        uses: "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"  # v4.x
+        with:
+          path: "~/.ansible/collections"
+          key: >-
+            collections-${{ steps.week.outputs.week }}-${{
+            hashFiles('ansible_collections/hacode/infra/requirements.yml') }}
+
+      - name: "Install collection dependencies"
+        if: "steps.collections.outputs.cache-hit != 'true'"
+        working-directory: "ansible_collections/hacode/infra"
+        # --no-cache: a transient Galaxy error leaves a half-written response-cache
+        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
         run: "ansible-galaxy collection install --no-cache -r requirements.yml"
 
       - name: "Run molecule"
@@ -147,4 +200,5 @@ jobs:
         env:
           ANSIBLE_FORCE_COLOR: "1"
           PY_COLORS: "1"
-        run: "molecule test -s ${{ matrix.scenario }}"
+        # The runner goes away with its containers, so there is nothing to destroy.
+        run: "molecule test --destroy never -s ${{ matrix.scenario }}"

@@ -10,7 +10,7 @@ platforms:
     command: "/usr/sbin/init"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "rocky10"
@@ -19,7 +19,7 @@ platforms:
     command: "/usr/sbin/init"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "ubuntu2204"
@@ -28,7 +28,7 @@ platforms:
     command: "/lib/systemd/systemd"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "ubuntu2404"
@@ -37,7 +37,7 @@ platforms:
     command: "/lib/systemd/systemd"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
 

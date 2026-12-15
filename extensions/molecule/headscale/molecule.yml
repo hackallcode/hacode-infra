@@ -1,4 +1,4 @@
-# headscale scenario: prepare installs docker (vfs storage for DinD), converge runs
+# headscale scenario: prepare installs docker, converge runs
 # headscale with a policy, a user and an extra DERP region it probes; verify checks health,
 # the user, preauth keys and pinning a node address.
 
@@ -11,7 +11,7 @@ platforms:
     command: "/usr/sbin/init"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "rocky10"
@@ -20,7 +20,7 @@ platforms:
     command: "/usr/sbin/init"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "ubuntu2204"
@@ -29,7 +29,7 @@ platforms:
     command: "/lib/systemd/systemd"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
   - name: "ubuntu2404"
@@ -38,7 +38,7 @@ platforms:
     command: "/lib/systemd/systemd"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/docker", "/var/lib/containerd"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
 

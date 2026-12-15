@@ -24,6 +24,9 @@ provisioner:
       result_format: "yaml"
       gathering: "smart"
       fact_caching: "memory"
+    connection:
+      # One `docker exec` per task instead of one per file copy, chmod and run.
+      pipelining: true
   options:
     D: true
   env:
