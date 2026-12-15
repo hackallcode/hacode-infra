@@ -36,6 +36,9 @@ provisioner:
       all:
         ansible_python_interpreter: "auto_silent"
 
+# Prerun installs the working tree as a collection. CI has it on ANSIBLE_COLLECTIONS_PATH already.
+prerun: ${MOLECULE_PRERUN:-true}
+
 verifier:
   name: "ansible"
 

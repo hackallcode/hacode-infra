@@ -76,4 +76,4 @@ provisioner:
           issuer: "http://127.0.0.1:9/oidc"
           client_id: "headscale"
           client_secret: "molecule"
-        headscale_oidc_wait: 10
+        headscale_oidc_wait: 1
