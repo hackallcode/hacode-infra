@@ -89,6 +89,8 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   node and opens its UDP port in firewalld, so peers without a direct path
   relay over UDP instead of DERP's single TCP stream. The control server must
   grant `tailscale.com/cap/relay` on the node to them.
+- `php` role: the PostgreSQL driver (`php-pgsql`) is installed next to the
+  MySQL one.
 
 ### Changed
 
