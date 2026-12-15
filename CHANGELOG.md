@@ -18,8 +18,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Added
 
-- `postgres` role: Postgres in Docker compose, a single server or, with
-  `postgres_members`, a Patroni cluster member that elects its primary in etcd.
+- `postgres` role: Postgres in Docker compose, a single server or, for hosts of
+  the group `postgres_cluster`, a Patroni cluster member that elects its primary
+  in etcd.
   Every member runs the same image and the built-in `C.UTF-8` locale, so a
   replica on a host with another C library keeps valid text indexes. Users,
   databases and extensions come from variables; `schema` fills empty databases
@@ -27,7 +28,8 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   changes the primary, and `postgres_patroni_nofailover` keeps a member from
   becoming the primary on its own. The `prometheus` role's `Patroni*` alerts
   read Patroni's own `/metrics`.
-- `etcd` role is back, now for Patroni.
+- `etcd` role is back, now for Patroni. Its members are the hosts of the group
+  `etcd`.
 - `nats` role: a NATS server with JetStream in a cluster from the upstream
   release, TLS with client certificates for clients and routes signed by a CA
   from variables. Routes ping every two seconds, so a server that died without

@@ -64,7 +64,6 @@
 
   vars:
     postgres_name: "molecule-cluster"
-    postgres_members: [{name: "molecule", address: "127.0.0.1"}]
     postgres_backup_local_dir: "/tmp/molecule-postgres-backups/{{ inventory_hostname }}"
     _schema: "/tmp/molecule-postgres-schema-{{ inventory_hostname }}.sql"
     _sql: ["docker", "exec", "-u", "postgres", "molecule-cluster", "psql", "-XqAt", "-d", "molecule_db", "-c"]
@@ -100,6 +99,23 @@
       ansible.builtin.include_role:
         name: "hacode.infra.postgres"
         tasks_from: "backup"
+
+    - name: "Back up the single server"
+      ansible.builtin.include_role:
+        name: "hacode.infra.postgres"
+        tasks_from: "backup"
+      vars:
+        postgres_name: "molecule-single"
+        postgres_members: []
+
+    - name: "Find the single server's dump by its host"
+      ansible.builtin.find:
+        paths: "{{ postgres_backup_local_dir }}"
+        patterns: "*_{{ inventory_hostname }}_molecule-single_molecule_db.dump"
+      register: "single_dump"
+      failed_when: "single_dump.matched == 0"
+      delegate_to: "localhost"
+      become: false
 
     - name: "Drop the table"
       ansible.builtin.command:

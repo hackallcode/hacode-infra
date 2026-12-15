@@ -8,6 +8,8 @@
 # A login over TCP tells whether the password is current: a stored verifier is salted and cannot be compared.
 - name: "Create users and set passwords that do not work yet"
   tags: ["databases"]
+  vars:
+    _owner: "{{ item.owner | default(item.name) }}"
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
@@ -15,9 +17,9 @@
       if printf '%s' "$password" | docker exec -i {{ postgres_name | quote }} sh -c \
         'PGPASSWORD="$(cat)" psql -XqAt -h 127.0.0.1 \
          -p "$1" -U "$2" -d postgres -c "SELECT 1"' \
-        sh {{ _postgres_inner_port }} {{ item.name | quote }} >/dev/null 2>&1; then exit 0; fi
+        sh {{ _postgres_inner_port }} {{ _owner | quote }} >/dev/null 2>&1; then exit 0; fi
       {
-        printf "\\set name '%s'\n\\set password '%s'\n" {{ item.name | quote }} "$password"
+        printf "\\set name '%s'\n\\set password '%s'\n" {{ _owner | quote }} "$password"
         cat <<'SQL'
       SELECT format('CREATE ROLE %I LOGIN', :'name')
       WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
@@ -29,9 +31,9 @@
     stdin: "{{ item.password }}"
     stdin_add_newline: false
     executable: "/bin/bash"
-  loop: "{{ postgres_users }}"
+  loop: "{{ postgres_databases | selectattr('password', 'defined') }}"
   loop_control:
-    label: "{{ item.name }}"
+    label: "{{ _owner }}"
   register: "_postgres_user"
   changed_when: "'changed' in _postgres_user.stdout"
   no_log: true
@@ -40,7 +42,7 @@
 - name: "Create databases"
   tags: ["databases"]
   ansible.builtin.command:
-    argv: "{{ _postgres_psql + ['-v', 'name=' ~ item.name, '-v', 'owner=' ~ item.owner] }}"
+    argv: "{{ _postgres_psql + ['-v', 'name=' ~ item.name, '-v', 'owner=' ~ item.owner | default(item.name)] }}"
     stdin: |
       SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'owner')
       WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec

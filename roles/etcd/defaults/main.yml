@@ -1,11 +1,16 @@
 # ===== member =====
-etcd_version: "3.7.3"
+etcd_version: "3.7.4"
 # This member's name and the address it listens and advertises on (e.g. its tailnet address; the unit orders after
 # tailscaled.service so that address exists first - inert on hosts without tailscale).
 etcd_name: "{{ inventory_hostname }}"
 etcd_address: ""
-# Every member of the cluster: [{name, address}]; the same list on all of them.
-etcd_members: []
+# Every member of the cluster: [{name, address}]; the same list on all of them. By default the hosts of the inventory
+# group `etcd` with their own etcd_name and etcd_address, which then have to be inventory variables.
+etcd_members: >-
+  {{ dict(groups['etcd'] | default([]) | map('extract', hostvars) | map(attribute='etcd_name', default='')
+          | zip(groups['etcd'] | default([])) | map('select') | map('first')
+          | zip(groups['etcd'] | default([]) | map('extract', hostvars, 'etcd_address')))
+     | dict2items(key_name='name', value_name='address') }}
 etcd_client_port: 2379
 etcd_peer_port: 2380
 etcd_cluster_token: "etcd"

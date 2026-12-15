@@ -4,4 +4,4 @@
   when: "_postgres_cluster"
 
 - ansible.builtin.import_tasks: "databases.yml"
-  when: "postgres_users | length > 0 or postgres_databases | length > 0"
+  when: "postgres_databases | length > 0"

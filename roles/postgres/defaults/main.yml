@@ -1,36 +1,45 @@
 # ===== instance =====
-# Compose project, container name and directory under /opt; two instances on a host need different names and ports.
-postgres_name: "{{ inventory_hostname | replace('_', '-') }}"
+# Compose project, container name and directory under /opt; a second instance on a host needs another name and port.
+postgres_name: "postgres"
 # Every member of a cluster runs the same image: text indexes depend on the C library, and a replica on another one
-# can return wrong results.
-postgres_image: "postgres:18"
+# can return wrong results. The minor version is pinned, or members built on different days would run different ones.
+postgres_image: "postgres:18.7"
 postgres_port: 5432
 # Addresses the server listens on besides postgres_address: localhost and the docker bridge for local containers.
 # A cluster member always listens on 127.0.0.1 too.
 postgres_local_addresses: ["127.0.0.1", "172.17.0.1"]
 # Set in the database on the first start only; a later change needs `\password postgres` on the primary first.
 postgres_superuser_password: ""
-# Networks whose clients log in with a password; the superuser is let in from postgres_members only.
-# 127.0.0.1/32 is always among them.
-postgres_client_cidrs: ["127.0.0.1/32", "172.16.0.0/12"]
-# Server settings. max_connections and the other settings Patroni keeps equal on all members go to
-# postgres_patroni_dcs instead when the instance is a cluster member.
+# Networks whose clients log in with a password: the two ranges docker takes its networks from. Localhost and
+# postgres_members are always let in too; the superuser comes from postgres_members only.
+postgres_client_cidrs: ["172.16.0.0/12", "192.168.0.0/16"]
+# Server settings, merged over `jit: "off"`: compiling costs short queries more than it saves. max_connections and the
+# other settings Patroni keeps equal on all members go to postgres_patroni_dcs instead when the instance is a cluster
+# member.
 postgres_parameters: {}
 # Compose keys of the service that limit it: mem_limit, cpus, cpu_shares, ...
 postgres_limits: {}
 
 # ===== databases =====
-# [{name, password}]
-postgres_users: []
-# [{name, owner, extensions: [], schema}]; schema: a SQL file on the controller that `schema` loads.
+# [{name, password, owner, extensions: [], schema}]. owner: the user the database belongs to, the database's name by
+# default; password: creates that user, so databases that share an owner need it once. schema: a SQL file on the
+# controller that `schema` loads.
 postgres_databases: []
 
 # ===== cluster =====
-# [{name, address}], the same list on every member; []: a single server without Patroni.
-postgres_members: []
+# [{name, address}], the same list on every member; []: a single server without Patroni. By default the hosts of the
+# inventory group `postgres_cluster` with their own postgres_member and postgres_address, which then have to be
+# inventory variables; a host outside the group is a single server.
+postgres_members: >-
+  {{ dict(groups['postgres_cluster'] | map('extract', hostvars) | map(attribute='postgres_member', default='')
+          | zip(groups['postgres_cluster']) | map('select') | map('first')
+          | zip(groups['postgres_cluster'] | map('extract', hostvars, 'postgres_address')))
+     | dict2items(key_name='name', value_name='address')
+     if inventory_hostname in groups['postgres_cluster'] | default([]) else [] }}
 # This member's name and the address the other members reach it at, e.g. its tailnet address.
 postgres_member: "{{ inventory_hostname }}"
 postgres_address: ""
+# Patroni scope and the name in dumps; clusters that share etcd or the backup directory need different ones.
 postgres_cluster_name: "{{ postgres_name }}"
 postgres_patroni_version: "4.1.6"
 postgres_patroni_port: 8008
@@ -38,8 +47,10 @@ postgres_patroni_port: 8008
 postgres_patroni_password: ""
 # Set in the database on the first start only; a later change needs `\password replicator` on the primary first.
 postgres_replication_password: ""
-# ["host:port"] of etcd, and a client certificate on this host that etcd accepts.
-postgres_etcd_hosts: []
+# ["host:port"] of etcd, by default the hosts of the inventory group `etcd`, and a client certificate on this host that
+# etcd accepts.
+postgres_etcd_hosts: >-
+  {{ groups['etcd'] | default([]) | map('extract', hostvars, 'etcd_address') | map('regex_replace', '$', ':2379') }}
 postgres_etcd_tls:
   ca: "/etc/etcd/pki/ca.crt"
   cert: "/etc/etcd/pki/member.crt"
@@ -55,8 +66,9 @@ postgres_patroni_dcs: {}
 postgres_switchover_to: ""
 
 # ===== backup =====
-# `backup` pulls `<YYYYMMDDTHHMMSSZ>_<postgres_name>_<db>.dump` to the controller, `restore` loads the latest one of
-# each database into an empty database; postgres_database limits both to one.
+# `backup` pulls `<YYYYMMDDTHHMMSSZ>_<server>_<db>.dump` to the controller, `restore` loads the latest one of each
+# database into an empty database; postgres_database limits both to one. <server>: postgres_cluster_name in a cluster,
+# `<inventory_hostname>_<postgres_name>` for a single server.
 postgres_database: ""
 postgres_backup_local_dir: "{{ hacode_backups_dir }}/postgres"
 postgres_backup_remote_dir: "{{ hacode_backups_remote_dir }}/postgres"

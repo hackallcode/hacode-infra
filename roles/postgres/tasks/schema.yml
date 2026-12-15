@@ -8,7 +8,7 @@
 - name: "Load the schema into databases without tables"
   tags: ["schema"]
   ansible.builtin.command:
-    argv: "{{ _postgres_psql + ['-d', item.name, '-v', 'owner=' ~ item.owner] }}"
+    argv: "{{ _postgres_psql + ['-d', item.name, '-v', 'owner=' ~ item.owner | default(item.name)] }}"
     stdin: |
       SELECT NOT EXISTS (
         SELECT FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
