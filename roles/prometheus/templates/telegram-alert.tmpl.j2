@@ -66,14 +66,14 @@
 
 {{ define "telegram.category_emoji" }}
 {{- if eq . "memory" }}&#129504;
-{{- else if eq . "cpu" }}&#9881;&#65039;
+{{- else if eq . "cpu" }}&#129518;
 {{- else if eq . "disk" }}&#128190;
 {{- else if eq . "network" }}&#127760;
 {{- else if eq . "host" }}&#128421;&#65039;
 {{- else if eq . "clock" }}&#128336;
 {{- else if eq . "services" }}&#129520;
 {{- else if eq . "mesh" }}&#128376;&#65039;
-{{- else if eq . "monitoring" }}&#128225;
-{{- else }}&#128276;
+{{- else if eq . "monitoring" }}&#128202;
+{{- else }}&#10067;
 {{- end }}
 {{- end }}
