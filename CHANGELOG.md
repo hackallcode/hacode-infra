@@ -185,6 +185,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   packaged module was loaded there.
 - `k3s` role: a label already on the node no longer reports a change. kubectl
   answers `not labeled` then, which matched `labeled` too.
+- `php` role: PHP sessions survive a reboot. The package's `tmpfiles.d` entry
+  gave the session dir back to `root:apache` on every boot, and the pool user
+  could no longer write there.
 
 ## [0.5.0] - 2026-11-08
 
