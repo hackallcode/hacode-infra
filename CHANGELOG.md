@@ -92,6 +92,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Changed
 
+- `prometheus` role: the Telegram message marks the `cpu` category with 🧮
+  and `monitoring` with 📊, and an alert without a known category with ❓.
+  ⚙️ read as settings, and the bell said nothing about a rule that lacks a
+  `category` label.
 - `prometheus` role: the `headscale_failover` alerts give way to `failover`
   ones on the agent's `failover_*` metrics, per service: `FailoverNoLeader`
   when an agent sees no lease holder, `FailoverReplicationLag` when a leader's
