@@ -39,6 +39,7 @@ postgres_members: >-
 # This member's name and the address the other members reach it at, e.g. its tailnet address.
 postgres_member: "{{ inventory_hostname }}"
 postgres_address: ""
+# Patroni scope and the name in dumps; clusters that share etcd or the backup directory need different ones.
 postgres_cluster_name: "{{ postgres_name }}"
 postgres_patroni_version: "4.1.6"
 postgres_patroni_port: 8008
@@ -65,8 +66,9 @@ postgres_patroni_dcs: {}
 postgres_switchover_to: ""
 
 # ===== backup =====
-# `backup` pulls `<YYYYMMDDTHHMMSSZ>_<postgres_name>_<db>.dump` to the controller, `restore` loads the latest one of
-# each database into an empty database; postgres_database limits both to one.
+# `backup` pulls `<YYYYMMDDTHHMMSSZ>_<server>_<db>.dump` to the controller, `restore` loads the latest one of each
+# database into an empty database; postgres_database limits both to one. <server>: postgres_cluster_name in a cluster,
+# `<inventory_hostname>_<postgres_name>` for a single server.
 postgres_database: ""
 postgres_backup_local_dir: "{{ hacode_backups_dir }}/postgres"
 postgres_backup_remote_dir: "{{ hacode_backups_remote_dir }}/postgres"

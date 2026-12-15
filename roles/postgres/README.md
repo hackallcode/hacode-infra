@@ -12,8 +12,9 @@ C library keeps valid text indexes.
 - `main` (default): start the server or join the cluster, then create users, databases and extensions on the primary.
   A changed config is reloaded; settings that need a restart restart the server. Run members one at a time
   (`serial: 1`): the first one becomes the primary of a new cluster, the next ones copy it.
-- `backup`: dump each database on the primary as `<YYYYMMDDTHHMMSSZ>_<postgres_name>_<db>.dump` (`pg_dump -Fc`) and pull
-  it to `postgres_backup_local_dir`.
+- `backup`: dump each database on the primary as `<YYYYMMDDTHHMMSSZ>_<server>_<db>.dump` (`pg_dump -Fc`) and pull it to
+  `postgres_backup_local_dir`; `<server>` is `postgres_cluster_name` in a cluster and
+  `<inventory_hostname>_<postgres_name>` for a single server.
 - `schema`: run the SQL file of each database that names one and has no tables yet, as the database's owner.
 - `restore`: load the latest dump of each database; refuses a database that already has tables.
 - `switchover`: make `postgres_switchover_to` the primary, a `postgres_patroni_nofailover` member too. Without a
@@ -34,7 +35,7 @@ C library keeps valid text indexes.
 | `postgres_databases` | `[]` | `[{name, password, owner, extensions: [], schema}]`; `password` creates the owner, named as the database by default (letters and digits are safe in it, quotes and backslashes are not); `schema` is a SQL file on the controller |
 | `postgres_members` | the group `postgres_cluster` | `[{name, address}]`, the same on every member; `[]`, also for a host outside the group, is a single server |
 | `postgres_member` / `postgres_address` | `inventory_hostname` / `""` | this member and the address others reach it at |
-| `postgres_cluster_name` | `postgres_name` | Patroni scope |
+| `postgres_cluster_name` | `postgres_name` | Patroni scope and the cluster's name in its dumps; clusters that share etcd or the backup directory need different ones |
 | `postgres_patroni_version` / `postgres_patroni_port` | `4.1.6` / `8008` | Patroni and its REST API, `/metrics` included |
 | `postgres_patroni_password` / `postgres_replication_password` | `""` (required in a cluster) | REST calls that change the cluster; replication |
 | `postgres_etcd_hosts` | the group `etcd` | `["host:port"]`, by default the `etcd_address` of each host on port 2379 |
