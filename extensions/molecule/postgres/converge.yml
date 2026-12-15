@@ -1,0 +1,20 @@
+- name: "Converge: postgres role"
+  hosts: "all"
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: "hacode.infra.postgres"
+      vars:
+        postgres_name: "molecule-single"
+        postgres_port: 5433
+
+    - role: "hacode.infra.postgres"
+      vars:
+        postgres_name: "molecule-cluster"
+        postgres_member: "molecule"
+        postgres_address: "127.0.0.1"
+        postgres_members: [{name: "molecule", address: "127.0.0.1"}]
+        postgres_etcd_hosts: ["127.0.0.1:2379"]
+        postgres_replication_password: "moleculeReplPw"
+        postgres_patroni_password: "moleculeRestPw"

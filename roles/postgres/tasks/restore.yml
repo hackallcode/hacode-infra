@@ -1,0 +1,21 @@
+- name: "Find the primary"
+  tags: ["restore"]
+  ansible.builtin.include_tasks:
+    file: "_primary.yml"
+    apply:
+      tags: ["restore"]
+
+- name: "Restore databases"
+  tags: ["restore"]
+  vars:
+    db_name: "{{ item }}"
+    _dumps: >-
+      {{ query('ansible.builtin.fileglob', postgres_backup_local_dir ~ '/' ~ ('[0-9]' * 8) ~ 'T' ~ ('[0-9]' * 6) ~ 'Z_'
+               ~ postgres_name ~ '_' ~ item ~ '.dump') | map('basename') | sort }}
+    backup_file: "{{ _dumps | last | default('') }}"
+  ansible.builtin.include_tasks:
+    file: "restore-db.yml"
+    apply:
+      tags: ["restore"]
+  loop: "{{ _postgres_selected_databases }}"
+  when: "_postgres_is_primary and backup_file | length > 0"

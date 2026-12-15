@@ -1,0 +1,85 @@
+- name: "Reload Patroni on a new config"
+  tags: ["install"]
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/reload"
+    method: "POST"
+    url_username: "patroni"
+    url_password: "{{ postgres_patroni_password }}"
+    force_basic_auth: true
+    status_code: [200, 202]
+  when:
+    - "not ansible_check_mode"
+    - "_postgres_patroni_file is changed"
+    - "_postgres_up is not changed"
+
+- name: "Read the cluster-wide settings"
+  tags: ["install"]
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/config"
+    return_content: true
+  register: "_postgres_dcs_current"
+  until: "_postgres_dcs_current.status == 200"
+  retries: 60
+  delay: 5
+  when: "not ansible_check_mode"
+
+- name: "Update the cluster-wide settings"
+  tags: ["install"]
+  vars:
+    _current: "{{ _postgres_dcs_current.json | default({}) }}"
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/config"
+    method: "PATCH"
+    url_username: "patroni"
+    url_password: "{{ postgres_patroni_password }}"
+    force_basic_auth: true
+    body_format: "json"
+    body: "{{ _postgres_dcs }}"
+  changed_when: true
+  when:
+    - "not ansible_check_mode"
+    - "_current | combine(_postgres_dcs, recursive=true) != _current"
+
+- name: "Wait until this member runs as the primary or a streaming replica"
+  tags: ["install"]
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/patroni"
+    status_code: [200, 503]
+    return_content: true
+  register: "_postgres_member_state"
+  until: >-
+    _postgres_member_state.status == 200 and _postgres_member_state.json.state == 'running'
+    and (_postgres_member_state.json.role in ['primary', 'master']
+         or _postgres_member_state.json.replication_state | default('') == 'streaming')
+  retries: 60
+  delay: 5
+  when: "not ansible_check_mode"
+
+# Patroni applies a changed config on its next loop and only then knows whether it needs a restart.
+- name: "Check whether the new settings need a restart"
+  tags: ["install"]
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/patroni"
+    status_code: [200, 503]
+    return_content: true
+  register: "_postgres_pending"
+  until: "_postgres_pending.json.pending_restart | default(false)"
+  retries: 3
+  delay: 6
+  failed_when: false
+  when:
+    - "not ansible_check_mode"
+    - "_postgres_patroni_file is changed and _postgres_up is not changed"
+
+- name: "Restart the server for the settings that need it"
+  tags: ["install"]
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/restart"
+    method: "POST"
+    url_username: "patroni"
+    url_password: "{{ postgres_patroni_password }}"
+    force_basic_auth: true
+    body_format: "json"
+    body: {restart_pending: true}
+    timeout: 120
+  when: "_postgres_pending.json.pending_restart | default(false)"

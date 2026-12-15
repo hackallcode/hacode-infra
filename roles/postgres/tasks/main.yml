@@ -1,0 +1,7 @@
+- ansible.builtin.import_tasks: "install.yml"
+
+- ansible.builtin.import_tasks: "cluster.yml"
+  when: "_postgres_cluster"
+
+- ansible.builtin.import_tasks: "databases.yml"
+  when: "postgres_users | length > 0 or postgres_databases | length > 0"

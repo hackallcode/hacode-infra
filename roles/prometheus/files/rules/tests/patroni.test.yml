@@ -1,0 +1,49 @@
+rule_files: ["../patroni.yml"]
+evaluation_interval: "1m"
+
+tests:
+  - interval: "1m"
+    input_series:
+      - {series: 'patroni_primary{scope="main",instance_name="a"}', values: "1x5 0x10"}
+      - {series: 'patroni_primary{scope="main",instance_name="b"}', values: "0x20"}
+    alert_rule_test:
+      - {eval_time: "4m", alertname: "PatroniNoPrimary"}
+      - eval_time: "10m"
+        alertname: "PatroniNoPrimary"
+        exp_alerts:
+          - exp_labels: {severity: "critical", category: "services", scope: "main"}
+            exp_annotations:
+              summary: "A Postgres cluster has no primary."
+              description: "No reachable member of main is the primary: its databases take no writes. See `patronictl list`."
+
+  - interval: "1m"
+    input_series:
+      - {series: 'patroni_replica{scope="main",instance_name="a"}', values: "0x20"}
+      - {series: 'patroni_replica{scope="main",instance_name="b"}', values: "1x20"}
+      - {series: 'patroni_postgres_streaming{scope="main",instance_name="a"}', values: "0x20"}
+      - {series: 'patroni_postgres_streaming{scope="main",instance_name="b"}', values: "1x20"}
+      - {series: 'patroni_xlog_location{scope="main",instance_name="a"}', values: "100000000x20"}
+      - {series: 'patroni_xlog_location{scope="main",instance_name="b"}', values: "0x20"}
+      - {series: 'patroni_xlog_replayed_location{scope="main",instance_name="a"}', values: "0x20"}
+      - {series: 'patroni_xlog_replayed_location{scope="main",instance_name="b"}', values: "50000000x20"}
+    alert_rule_test:
+      - {eval_time: "15m", alertname: "PatroniReplicaNotStreaming"}
+      - eval_time: "15m"
+        alertname: "PatroniReplicationLag"
+        exp_alerts:
+          - exp_labels: {severity: "warning", category: "services", scope: "main", instance_name: "b"}
+            exp_annotations:
+              summary: "A Postgres replica lags behind the primary."
+              description: "The replica of main on b is 47.68MiB behind the primary."
+
+  - interval: "1m"
+    input_series:
+      - {series: 'patroni_dcs_last_seen{scope="main",instance_name="a"}', values: "0x20"}
+    alert_rule_test:
+      - eval_time: "10m"
+        alertname: "PatroniDcsLost"
+        exp_alerts:
+          - exp_labels: {severity: "warning", category: "services", scope: "main", instance_name: "a"}
+            exp_annotations:
+              summary: "A Postgres cluster member lost etcd."
+              description: "Patroni of main on a has not reached etcd for 10m 0s: a failover is impossible."

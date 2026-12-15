@@ -1,0 +1,39 @@
+services:
+  postgres:
+    container_name: "{{ postgres_name }}"
+{% if _postgres_cluster %}
+    image: "{{ postgres_name }}:{{ postgres_image | regex_replace('^.*:', '') }}-patroni-{{ postgres_patroni_version }}"
+    build:
+      context: "./image"
+      args:
+        POSTGRES_IMAGE: "{{ postgres_image }}"
+        PATRONI_VERSION: "{{ postgres_patroni_version }}"
+    network_mode: "host"
+    init: true
+{% else %}
+    image: "{{ postgres_image }}"
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
+    environment:
+      POSTGRES_PASSWORD_FILE: "/run/secrets/superuser_password"
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 --data-checksums"
+    secrets: ["superuser_password"]
+    ports:
+{% for address in postgres_local_addresses %}
+      - "{{ address }}:{{ postgres_port }}:5432"
+{% endfor %}
+{% endif %}
+    restart: "unless-stopped"
+    stop_grace_period: "60s"
+    shm_size: "64m"
+{% if postgres_limits %}
+    {{ postgres_limits | to_nice_yaml(indent=2) | trim | indent(4) }}
+{% endif %}
+    volumes:
+      - "./data:/var/lib/postgresql"
+      - "./config:{{ '/etc/patroni' if _postgres_cluster else '/etc/postgresql' }}:ro"
+{% if not _postgres_cluster %}
+
+secrets:
+  superuser_password:
+    file: "./superuser_password"
+{% endif %}

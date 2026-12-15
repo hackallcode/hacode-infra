@@ -1,0 +1,29 @@
+- name: "Render the Patroni config with nofailover {{ _postgres_nofailover }}"
+  ansible.builtin.template:
+    src: "patroni.yml.j2"
+    dest: "{{ _postgres_dir }}/config/patroni.yml"
+    owner: "{{ _postgres_uid }}"
+    group: "{{ _postgres_uid }}"
+    mode: "0400"
+  no_log: true
+
+- name: "Reload Patroni"
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/reload"
+    method: "POST"
+    url_username: "patroni"
+    url_password: "{{ postgres_patroni_password }}"
+    force_basic_auth: true
+    status_code: [200, 202]
+  changed_when: true
+
+- name: "Wait until the cluster sees the tag"
+  vars:
+    _this: "{{ _postgres_tagged.json.members | selectattr('name', 'equalto', postgres_member) | first }}"
+  ansible.builtin.uri:
+    url: "{{ _postgres_patroni_url }}/cluster"
+    return_content: true
+  register: "_postgres_tagged"
+  until: "_this.tags.nofailover | default(false) == _postgres_nofailover"
+  retries: 20
+  delay: 3

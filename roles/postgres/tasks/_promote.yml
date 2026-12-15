@@ -1,0 +1,51 @@
+- name: "Let this member be elected"
+  ansible.builtin.include_tasks:
+    file: "_nofailover.yml"
+    apply:
+      tags: ["switchover"]
+  vars:
+    _postgres_nofailover: false
+  when: "postgres_patroni_nofailover"
+
+- name: "Promote and give the tag back"
+  block:
+    - name: "Read the cluster"
+      ansible.builtin.uri:
+        url: "{{ _postgres_patroni_url }}/cluster"
+        return_content: true
+      register: "_postgres_cluster_state"
+
+    # Without a leader the member may win the election before this call, which then fails; the wait below decides.
+    - name: "Switch over to {{ postgres_switchover_to }}"
+      vars:
+        _leader: >-
+          {{ _postgres_cluster_state.json.members | selectattr('role', 'in', ['leader', 'master'])
+             | map(attribute='name') | first | default('') }}
+      ansible.builtin.uri:
+        url: "{{ _postgres_patroni_url }}/{{ 'switchover' if _leader else 'failover' }}"
+        method: "POST"
+        url_username: "patroni"
+        url_password: "{{ postgres_patroni_password }}"
+        force_basic_auth: true
+        body_format: "json"
+        body: "{{ {'candidate': postgres_switchover_to} | combine({'leader': _leader} if _leader else {}) }}"
+        timeout: 120
+      register: "_postgres_switchover"
+      changed_when: true
+      failed_when: "_leader and _postgres_switchover.status != 200"
+      when: "_leader != postgres_switchover_to"
+
+    - name: "Wait until this member is the primary"
+      ansible.builtin.uri:
+        url: "{{ _postgres_patroni_url }}/primary"
+      register: "_postgres_promoted"
+      until: "_postgres_promoted.status == 200"
+      retries: 30
+      delay: 3
+  always:
+    - name: "Keep this member from being elected on its own again"
+      ansible.builtin.include_tasks:
+        file: "_nofailover.yml"
+        apply:
+          tags: ["switchover"]
+      when: "postgres_patroni_nofailover"

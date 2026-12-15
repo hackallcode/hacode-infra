@@ -1,0 +1,54 @@
+groups:
+  - name: "patroni"
+    rules:
+      - alert: "PatroniNoPrimary"
+        expr: "sum by (scope) (patroni_primary) == 0"
+        for: "1m"
+        labels:
+          severity: "critical"
+          category: "services"
+        annotations:
+          summary: "A Postgres cluster has no primary."
+          description: "No reachable member of {{ $labels.scope }} is the primary: its databases take no writes. See `patronictl list`."
+
+      - alert: "PatroniPostgresDown"
+        expr: "patroni_postgres_running == 0"
+        for: "2m"
+        labels:
+          severity: "warning"
+          category: "services"
+        annotations:
+          summary: "Postgres is down on a cluster member."
+          description: "Postgres of {{ $labels.scope }} on {{ $labels.instance_name }} is not running: see the container's log there."
+
+      - alert: "PatroniReplicaNotStreaming"
+        expr: "patroni_replica == 1 and patroni_postgres_streaming == 0"
+        for: "5m"
+        labels:
+          severity: "warning"
+          category: "services"
+        annotations:
+          summary: "A Postgres replica receives no changes."
+          description: "The replica of {{ $labels.scope }} on {{ $labels.instance_name }} is not streaming from the primary: its copy is getting old."
+
+      - alert: "PatroniReplicationLag"
+        expr: >-
+          max by (scope) (patroni_xlog_location) - on (scope) group_right ()
+          (patroni_xlog_replayed_location and patroni_replica == 1) > 16777216
+        for: "5m"
+        labels:
+          severity: "warning"
+          category: "services"
+        annotations:
+          summary: "A Postgres replica lags behind the primary."
+          description: "The replica of {{ $labels.scope }} on {{ $labels.instance_name }} is {{ $value | humanize1024 }}B behind the primary."
+
+      - alert: "PatroniDcsLost"
+        expr: "time() - patroni_dcs_last_seen > 120"
+        for: "1m"
+        labels:
+          severity: "warning"
+          category: "services"
+        annotations:
+          summary: "A Postgres cluster member lost etcd."
+          description: "Patroni of {{ $labels.scope }} on {{ $labels.instance_name }} has not reached etcd for {{ $value | humanizeDuration }}: a failover is impossible."

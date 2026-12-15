@@ -1,0 +1,44 @@
+- name: "Count the tables of {{ db_name }}"
+  tags: ["restore"]
+  ansible.builtin.command:
+    argv: "{{ _postgres_psql + ['-d', db_name, '-c', _query] }}"
+  vars:
+    _query: "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
+  register: "_postgres_tables"
+  changed_when: false
+
+- name: "Refuse to restore over the data of {{ db_name }}"
+  tags: ["restore"]
+  ansible.builtin.assert:
+    that: "_postgres_tables.stdout | int == 0"
+    fail_msg: "{{ db_name }} is not empty: drop and recreate it first"
+    quiet: true
+
+- name: "Create a directory for backups"
+  tags: ["restore"]
+  ansible.builtin.file:
+    path: "{{ postgres_backup_remote_dir }}"
+    state: "directory"
+    mode: "0700"
+
+- name: "Upload '{{ backup_file }}'"
+  tags: ["restore"]
+  ansible.builtin.copy:
+    src: "{{ postgres_backup_local_dir }}/{{ backup_file }}"
+    dest: "{{ postgres_backup_remote_dir }}/{{ backup_file }}"
+    mode: "0600"
+
+- name: "Restore {{ db_name }}"
+  tags: ["restore"]
+  ansible.builtin.shell:
+    cmd: >-
+      docker exec -i -u postgres {{ postgres_name | quote }}
+      pg_restore -p {{ _postgres_inner_port }} --exit-on-error --single-transaction -d {{ db_name | quote }}
+      < {{ (postgres_backup_remote_dir ~ '/' ~ backup_file) | quote }}
+  changed_when: true
+
+- name: "Remove '{{ backup_file }}' from the server"
+  tags: ["restore"]
+  ansible.builtin.file:
+    path: "{{ postgres_backup_remote_dir }}/{{ backup_file }}"
+    state: "absent"

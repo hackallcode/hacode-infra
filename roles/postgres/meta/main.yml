@@ -1,0 +1,20 @@
+galaxy_info:
+  role_name: "postgres"
+  namespace: "hacode"
+  author: "Vladimir Severov"
+  description: "Run Postgres in Docker compose: a single server or a Patroni cluster member; databases, users, backup."
+  license: "Apache-2.0"
+  min_ansible_version: "2.16"
+  platforms:
+    - name: "EL"
+      versions: ["9", "10"]
+    - name: "Ubuntu"
+      versions: ["jammy", "noble"]
+    - name: "Debian"
+      versions: ["bookworm", "trixie"]
+  galaxy_tags:
+    - "postgres"
+    - "patroni"
+
+dependencies:
+  - role: "hacode.infra.common"

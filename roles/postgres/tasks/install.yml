@@ -1,0 +1,138 @@
+- name: "Validate postgres settings"
+  tags: ["install"]
+  ansible.builtin.assert:
+    that: "{{ _single + (_cluster if _postgres_cluster else []) }}"
+    fail_msg: >-
+      postgres needs postgres_superuser_password, and in a cluster postgres_address, postgres_members with this
+      postgres_member, postgres_etcd_hosts, postgres_replication_password and postgres_patroni_password
+    quiet: true
+  vars:
+    _single: ["postgres_superuser_password | length > 0"]
+    _cluster:
+      - "{'name': postgres_member, 'address': postgres_address} in postgres_members"
+      - "postgres_etcd_hosts | length > 0"
+      - "postgres_replication_password | length > 0"
+      - "postgres_patroni_password | length > 0"
+
+- name: "Create the project dirs"
+  tags: ["install"]
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: "directory"
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ _postgres_dir }}", owner: "root", mode: "0755"}
+    - {path: "{{ _postgres_dir }}/data", owner: "{{ _postgres_uid }}", mode: "0700"}
+    - {path: "{{ _postgres_dir }}/config", owner: "{{ _postgres_uid }}", mode: "0700"}
+
+- name: "Write the single server's files"
+  tags: ["install"]
+  when: "not _postgres_cluster"
+  block:
+    - name: "Write the superuser password"
+      ansible.builtin.copy:
+        content: "{{ postgres_superuser_password }}"
+        dest: "{{ _postgres_dir }}/superuser_password"
+        owner: "{{ _postgres_uid }}"
+        group: "{{ _postgres_uid }}"
+        mode: "0400"
+      no_log: true
+
+    - name: "Render the server config"
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ _postgres_dir }}/config/{{ item }}"
+        owner: "{{ _postgres_uid }}"
+        group: "{{ _postgres_uid }}"
+        mode: "0600"
+      loop: ["postgresql.conf", "pg_hba.conf"]
+      register: "_postgres_server_config"
+
+- name: "Write the cluster member's files"
+  tags: ["install"]
+  when: "_postgres_cluster"
+  block:
+    - name: "Create the image and pki dirs"
+      ansible.builtin.file:
+        path: "{{ _postgres_dir }}/{{ item.dir }}"
+        state: "directory"
+        owner: "{{ item.owner }}"
+        group: "{{ item.owner }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {dir: "image", owner: "root", mode: "0755"}
+        - {dir: "config/pki", owner: "{{ _postgres_uid }}", mode: "0700"}
+
+    - name: "Copy the Dockerfile"
+      ansible.builtin.copy:
+        src: "Dockerfile"
+        dest: "{{ _postgres_dir }}/image/Dockerfile"
+        owner: "root"
+        group: "root"
+        mode: "0644"
+
+    - name: "Copy the etcd client certificate for the container"
+      ansible.builtin.copy:
+        src: "{{ postgres_etcd_tls[item.from] }}"
+        dest: "{{ _postgres_dir }}/config/pki/{{ item.to }}"
+        remote_src: true
+        owner: "{{ _postgres_uid }}"
+        group: "{{ _postgres_uid }}"
+        mode: "0400"
+      loop:
+        - {from: "ca", to: "ca.crt"}
+        - {from: "cert", to: "client.crt"}
+        - {from: "key", to: "client.key"}
+
+    - name: "Render the Patroni config"
+      ansible.builtin.template:
+        src: "patroni.yml.j2"
+        dest: "{{ _postgres_dir }}/config/patroni.yml"
+        owner: "{{ _postgres_uid }}"
+        group: "{{ _postgres_uid }}"
+        mode: "0400"
+      register: "_postgres_patroni_file"
+      no_log: true
+
+- name: "Render compose.yaml"
+  tags: ["install"]
+  ansible.builtin.template:
+    src: "compose.yaml.j2"
+    dest: "{{ _postgres_dir }}/compose.yaml"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: "Start the compose project"
+  tags: ["install"]
+  community.docker.docker_compose_v2:
+    project_src: "{{ _postgres_dir }}"
+    project_name: "{{ postgres_name }}"
+    state: "present"
+    remove_orphans: true
+  register: "_postgres_up"
+  when: "not ansible_check_mode"
+
+- name: "Restart the single server on a new config"
+  tags: ["install"]
+  community.docker.docker_compose_v2:
+    project_src: "{{ _postgres_dir }}"
+    project_name: "{{ postgres_name }}"
+    state: "restarted"
+  when:
+    - "not ansible_check_mode"
+    - "_postgres_server_config is changed"
+    - "_postgres_up is not changed"
+
+- name: "Wait for the server"
+  tags: ["install"]
+  ansible.builtin.command:
+    cmd: "docker exec {{ postgres_name | quote }} pg_isready -q -h 127.0.0.1 -p {{ _postgres_inner_port }}"
+  register: "_postgres_ready"
+  until: "_postgres_ready.rc == 0"
+  retries: 60
+  delay: 5
+  changed_when: false
+  when: "not ansible_check_mode"
