@@ -1,4 +1,4 @@
 listen_addresses = '*'
-{% for name, value in postgres_parameters | dictsort %}
+{% for name, value in _postgres_parameters | dictsort %}
 {{ name }} = '{{ value | string | replace("'", "''") }}'
 {% endfor %}

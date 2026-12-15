@@ -20,10 +20,10 @@ A new cluster starts when all of `etcd_members` run the role in the same play: m
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `etcd_version` | `3.7.3` | upstream release |
+| `etcd_version` | `3.7.4` | upstream release |
 | `etcd_name` | `inventory_hostname` | this member's name, one of `etcd_members` |
 | `etcd_address` | `""` (required) | address the member listens and advertises on, e.g. its tailnet address; the unit orders after `tailscaled.service` |
-| `etcd_members` | `[]` | every member: `[{name, address}]`, the same list everywhere |
+| `etcd_members` | the group `etcd` | every member: `[{name, address}]`, the same list everywhere; by default the hosts of the group with their own `etcd_name` and `etcd_address` from the inventory |
 | `etcd_client_port` / `etcd_peer_port` | `2379` / `2380` | client and peer ports |
 | `etcd_cluster_token` | `etcd` | initial cluster token |
 | `etcd_data_dir` | `/var/lib/etcd` | data, owned by the `etcd` user |
@@ -41,7 +41,7 @@ A new cluster starts when all of `etcd_members` run the role in the same play: m
 
 ## Example
 
-A three-member cluster on a tailnet, then moving a member to a new address:
+A three-member cluster, each host with its `etcd_address` in the inventory, then moving a member to a new address:
 
 ```yaml
 - hosts: "etcd"  # etcd-1, etcd-2, etcd-3
@@ -49,13 +49,6 @@ A three-member cluster on a tailnet, then moving a member to a new address:
   roles:
     - role: "hacode.infra.etcd"
       vars:
-        etcd_address: >-
-          {{ etcd_members | selectattr('name', 'equalto', inventory_hostname)
-             | map(attribute='address') | first }}
-        etcd_members:
-          - {name: "etcd-1", address: "100.64.0.11"}
-          - {name: "etcd-2", address: "100.64.0.12"}
-          - {name: "etcd-3", address: "100.64.0.13"}
         etcd_ca_key: "{{ vault_etcd_ca_key }}"
         etcd_ca_cert: "{{ vault_etcd_ca_cert }}"
 ```

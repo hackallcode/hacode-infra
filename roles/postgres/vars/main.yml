@@ -33,14 +33,18 @@ _postgres_dcs_defaults:
       max_slot_wal_keep_size: "1GB"
 _postgres_dcs: "{{ _postgres_dcs_defaults | combine(postgres_patroni_dcs, recursive=true) }}"
 
-# Localhost is always let in: the role logs in from there to tell whether a user's password is current.
+_postgres_parameters: "{{ {'jit': 'off'} | combine(postgres_parameters) }}"
+
+# The role logs in from localhost to tell whether a user's password is current. Containers of one member reach the
+# primary on another from its postgres_address.
+_postgres_member_cidrs: "{{ postgres_members | map(attribute='address') | map('regex_replace', '$', '/32') | list }}"
 _postgres_hba: >-
   {{ ['local all postgres peer', 'local replication replicator scram-sha-256']
      + (['host all postgres ', 'host replication replicator ']
-        | product(postgres_members | map(attribute='address'), ['/32 scram-sha-256']) | map('join') | list)
+        | product(_postgres_member_cidrs, [' scram-sha-256']) | map('join') | list)
      + ['host all postgres all reject', 'host all replicator all reject']
-     + (['host all all '] | product((postgres_client_cidrs + ['127.0.0.1/32']) | unique, [' scram-sha-256'])
-        | map('join') | list) }}
+     + (['host all all '] | product((postgres_client_cidrs + _postgres_member_cidrs + ['127.0.0.1/32']) | unique,
+                                    [' scram-sha-256']) | map('join') | list) }}
 
 _postgres_patroni_config:
   scope: "{{ postgres_cluster_name }}"
@@ -76,7 +80,7 @@ _postgres_patroni_config:
     authentication:
       superuser: {username: "postgres", password: "{{ postgres_superuser_password }}"}
       replication: {username: "replicator", password: "{{ postgres_replication_password }}"}
-    parameters: "{{ {'unix_socket_directories': '/var/run/postgresql'} | combine(postgres_parameters) }}"
+    parameters: "{{ {'unix_socket_directories': '/var/run/postgresql'} | combine(_postgres_parameters) }}"
     pg_hba: "{{ _postgres_hba }}"
   tags:
     nofailover: "{{ _postgres_nofailover }}"

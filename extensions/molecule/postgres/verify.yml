@@ -64,7 +64,6 @@
 
   vars:
     postgres_name: "molecule-cluster"
-    postgres_members: [{name: "molecule", address: "127.0.0.1"}]
     postgres_backup_local_dir: "/tmp/molecule-postgres-backups/{{ inventory_hostname }}"
     _schema: "/tmp/molecule-postgres-schema-{{ inventory_hostname }}.sql"
     _sql: ["docker", "exec", "-u", "postgres", "molecule-cluster", "psql", "-XqAt", "-d", "molecule_db", "-c"]
