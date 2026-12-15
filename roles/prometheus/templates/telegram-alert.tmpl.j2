@@ -7,6 +7,7 @@
 [%- set _am_resolved_shown_seconds = (_ns.seconds + 15) | int -%]
 {{ define "telegram.default.message" }}
 {{- $alerts := .Alerts }}
+{{- $copyLabels := stringSlice [[ _am_copy_labels | map("to_json") | join(" ") ]] }}
 {{- $headed := .Alerts.Firing }}
 {{- if not $headed }}{{ $headed = .Alerts }}&#9989;{{ end }}
 {{- range $severity := stringSlice "critical" "warning" "info" }}
@@ -17,7 +18,8 @@
 {{- $firingTally := "" }}
 {{- range $i, $a := .Alerts.Firing }}
 {{- $seen := false }}
-{{- range $j, $b := $.Alerts.Firing }}{{ if and (lt $j $i) (eq (or $a.Annotations.description $a.Annotations.summary) (or $b.Annotations.description $b.Annotations.summary)) }}{{ $seen = true }}{{ end }}{{ end }}
+{{- $key := printf "%v" ($a.Labels.Remove $copyLabels).SortedPairs }}
+{{- range $j, $b := $.Alerts.Firing }}{{ if and (lt $j $i) (eq $key (printf "%v" ($b.Labels.Remove $copyLabels).SortedPairs)) }}{{ $seen = true }}{{ end }}{{ end }}
 {{- if and (not $seen) (ne (or $a.Labels.severity "info") "info") }}{{ $firingTally = printf "%sx" $firingTally }}{{ end }}
 {{- end }}
 {{- if $firingTally }} &#8226; {{ len $firingTally }} firing{{ end }}
@@ -33,21 +35,22 @@
 {{- if ge $next 0 }}
 {{- $a := index $alerts $next }}
 {{- $text := or $a.Annotations.description $a.Annotations.summary }}
+{{- $key := printf "%v" ($a.Labels.Remove $copyLabels).SortedPairs }}
 {{- range $j, $b := $alerts }}
-{{- if and (eq $b.Status $a.Status) (eq $text (or $b.Annotations.description $b.Annotations.summary)) }}{{ $printed = printf "%s%d|" $printed $j }}{{ end }}
+{{- if and (eq $b.Status $a.Status) (eq $key (printf "%v" ($b.Labels.Remove $copyLabels).SortedPairs)) }}{{ $printed = printf "%s%d|" $printed $j }}{{ end }}
 {{- end }}
 {{- $at := $a.StartsAt }}
 {{- $format := "15:04" }}{{ if gt (since $at).Hours 20.0 }}{{ $format = "02.01 15:04" }}{{ end }}
-{{- $observed := false }}{{ range $alerts }}{{ if and .Labels.observer (eq .Status $a.Status) (eq $text (or .Annotations.description .Annotations.summary)) }}{{ $observed = true }}{{ end }}{{ end }}
+{{- $observed := false }}{{ range $alerts }}{{ if and .Labels.observer (eq .Status $a.Status) (eq $key (printf "%v" (.Labels.Remove $copyLabels).SortedPairs)) }}{{ $observed = true }}{{ end }}{{ end }}
 
 {{ $at.Local.Format $format }} &#8226; {{ if eq $a.Status "resolved" }}&#9989;{{ else }}{{ template "telegram.severity_emoji" (or $a.Labels.severity "info") }}{{ end }}
 {{- template "telegram.instance_emoji" $a.Labels.instance_name }}
 {{- template "telegram.category_emoji" (or $a.Labels.category "alert") }}
 {{- if $observed }} &#8226; &#128064;
 {{- range $j, $b := $alerts }}
-{{- if and $b.Labels.observer (eq $b.Status $a.Status) (eq $text (or $b.Annotations.description $b.Annotations.summary)) }}
+{{- if and $b.Labels.observer (eq $b.Status $a.Status) (eq $key (printf "%v" ($b.Labels.Remove $copyLabels).SortedPairs)) }}
 {{- $again := false }}
-{{- range $k, $c := $alerts }}{{ if and (lt $k $j) (eq $c.Labels.observer $b.Labels.observer) (eq $c.Status $a.Status) (eq $text (or $c.Annotations.description $c.Annotations.summary)) }}{{ $again = true }}{{ end }}{{ end }}
+{{- range $k, $c := $alerts }}{{ if and (lt $k $j) (eq $c.Labels.observer $b.Labels.observer) (eq $c.Status $a.Status) (eq $key (printf "%v" ($c.Labels.Remove $copyLabels).SortedPairs)) }}{{ $again = true }}{{ end }}{{ end }}
 {{- if not $again }}{{ template "telegram.instance_emoji" $b.Labels.observer }}{{ end }}
 {{- end }}
 {{- end }}
