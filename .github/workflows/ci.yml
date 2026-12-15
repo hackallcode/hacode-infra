@@ -5,6 +5,9 @@ on:
     branches: ["main", "master"]
   pull_request:
     branches: ["main", "master"]
+  schedule:
+    # The collection cache is keyed by ISO week: fill it on master, where every PR can read it, as the week starts.
+    - cron: "5 0 * * 1"
   workflow_dispatch: {}
 
 permissions:
@@ -15,17 +18,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sanity:
-    name: "ansible sanity + lint"
+  checks:
+    name: "lint + unit tests + build"
     runs-on: "ubuntu-latest"
-    strategy:
-      matrix:
-        ansible:
-          - "stable-2.16"
-          - "stable-2.17"
-          - "stable-2.18"
-          - "stable-2.19"
-          - "stable-2.20"
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -37,29 +32,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: "Install ansible-core and tools"
-        run: |
-          python -m pip install --upgrade pip
-          pip install \
-            "https://github.com/ansible/ansible/archive/${{ matrix.ansible }}.tar.gz" \
-            ansible-lint yamllint
-
-      - name: "Install collection dependencies"
-        # --no-cache: a transient Galaxy error leaves a half-written response-cache
-        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
-        run: |
-          ansible-galaxy collection install --no-cache \
-            ansible.posix community.general community.docker \
-            community.mysql community.crypto kubernetes.core \
-            prometheus.prometheus
+      - name: "Install uv"
+        run: "pip install uv"
 
       - name: "yamllint"
         working-directory: "ansible_collections/hacode/infra"
-        run: "yamllint ."
-
-      - name: "ansible-lint"
-        working-directory: "ansible_collections/hacode/infra"
-        run: "ansible-lint"
+        run: "uvx yamllint ."
 
       - name: "markdownlint"
         working-directory: "ansible_collections/hacode/infra"
@@ -75,47 +53,96 @@ jobs:
 
       - name: "Build collection artifact"
         working-directory: "ansible_collections/hacode/infra"
-        run: "ansible-galaxy collection build --output-path dist/"
+        run: "uvx --from ansible-core ansible-galaxy collection build --output-path dist/"
 
       - name: "Upload artifact"
         uses: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"  # v4.x
         with:
-          name: "hacode-infra-${{ matrix.ansible }}"
+          name: "hacode-infra"
           path: "ansible_collections/hacode/infra/dist/*.tar.gz"
           retention-days: 7
 
+      - name: "Get the ISO week for the collection cache key"
+        id: "week"
+        run: 'echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"'
+
+      - name: "Restore collection dependencies"
+        id: "collections"
+        uses: "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"  # v4.x
+        with:
+          path: "~/.ansible/collections"
+          key: >-
+            collections-${{ steps.week.outputs.week }}-${{
+            hashFiles('ansible_collections/hacode/infra/requirements.yml') }}
+
+      - name: "Install collection dependencies"
+        if: "steps.collections.outputs.cache-hit != 'true'"
+        working-directory: "ansible_collections/hacode/infra"
+        # --no-cache: a transient Galaxy error leaves a half-written response-cache
+        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
+        run: "uvx --from ansible-core ansible-galaxy collection install --no-cache -r requirements.yml"
+
+      # All versions at once: one run keeps two of the four CPUs busy. Each gets its own tree and home, as ansible-lint
+      # installs the collection into both.
+      - name: "ansible-lint"
+        working-directory: "ansible_collections/hacode/infra"
+        env:
+          VERSIONS: "stable-2.16 stable-2.17 stable-2.18 stable-2.19 stable-2.20"
+        run: |
+          lint() {
+            dir="$RUNNER_TEMP/$1"
+            tree="$dir/ansible_collections/hacode/infra"
+            uv venv --quiet --python 3.12 "$dir/venv"
+            uv pip install --quiet --python "$dir/venv" \
+              "https://github.com/ansible/ansible/archive/$1.tar.gz" ansible-lint
+            mkdir -p "$tree" "$dir/.ansible"
+            cp -R . "$tree"
+            cp -R ~/.ansible/collections "$dir/.ansible/"
+            cd "$tree"
+            HOME="$dir" PATH="$dir/venv/bin:$PATH" ansible-lint
+          }
+          for version in $VERSIONS; do
+            # `bash -e` ends the group before `touch` if anything in it fails.
+            { (lint "$version") > "$RUNNER_TEMP/$version.log" 2>&1; touch "$RUNNER_TEMP/$version.ok"; } &
+          done
+          wait
+          status=0
+          for version in $VERSIONS; do
+            echo "==> $version"
+            cat "$RUNNER_TEMP/$version.log"
+            [ -e "$RUNNER_TEMP/$version.ok" ] || status=1
+          done
+          exit "$status"
+
   molecule:
-    name: "molecule (${{ matrix.scenario }})"
+    name: "molecule (${{ matrix.scenarios }}${{ matrix.platforms && format(': {0}', matrix.platforms) }})"
     runs-on: "ubuntu-latest"
-    needs: ["sanity"]
     strategy:
       fail-fast: false
       matrix:
-        scenario:
-          - "machine"
-          - "certificate"
-          - "gost"
+        # GitHub runs twenty jobs at once and starts them in no particular order, so a job over that number can wait
+        # for a long one. Keep all the jobs of this workflow within twenty: short scenarios share one.
+        scenarios:
+          - "app wireguard"
+          - "certbot node_js"
+          - "certificate failover nginx"
           - "derper"
-          - "nats"
-          - "etcd"
-          - "failover"
-          - "headscale"
-          - "nginx"
-          - "php"
-          - "certbot"
-          - "wireguard"
-          - "prometheus"
-          - "app"
-          - "docker"
-          - "gitlab_runner"
-          - "k3s"
+          - "docker php"
+          - "etcd nats singbox"
+          - "gitlab_runner k3s"
+          - "gost machine_firewall"
           - "k8s_addons"
+          - "machine"
           - "maria_db"
-          - "postgres"
-          - "node_js"
-          - "singbox"
-          - "tailscale"
-          - "ssh_tunnel"
+          - "ssh_tunnel tailscale"
+        # The longest scenarios run their platforms in two jobs.
+        include:
+          - {scenarios: "headscale", platforms: "almalinux10|ubuntu2204"}
+          - {scenarios: "headscale", platforms: "rocky10|ubuntu2404"}
+          - {scenarios: "postgres", platforms: "almalinux10|ubuntu2204"}
+          - {scenarios: "postgres", platforms: "rocky10|ubuntu2404"}
+          - {scenarios: "prometheus", platforms: "almalinux10|ubuntu2204"}
+          - {scenarios: "prometheus", platforms: "rocky10|ubuntu2404"}
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -127,15 +154,46 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: "Keep the platforms of this job"
+        if: "matrix.platforms"
+        working-directory: "ansible_collections/hacode/infra/extensions/molecule"
+        env:
+          PLATFORMS: "^(${{ matrix.platforms }})$"
+        run: "yq -i '.platforms |= map(select(.name | test(strenv(PLATFORMS))))' ${{ matrix.scenarios }}/molecule.yml"
+
+      # In the background, as it takes as long as the steps up to molecule. Molecule pulls whatever is missing.
+      - name: "Start pulling the platform images"
+        working-directory: "ansible_collections/hacode/infra/extensions/molecule"
+        run: |
+          for scenario in ${{ matrix.scenarios }}; do
+            sed -n 's/^ *image: "\(.*\)"$/\1/p' "$scenario/molecule.yml"
+          done | sort -u | nohup xargs -P 4 -n 1 docker pull --quiet > /dev/null 2>&1 &
+
       - name: "Install test requirements"
         working-directory: "ansible_collections/hacode/infra"
         run: |
-          python -m pip install --upgrade pip
-          pip install -r test-requirements.txt
+          pip install uv
+          uv pip install --system -r test-requirements.txt
+
+      - name: "Get the ISO week for the collection cache key"
+        id: "week"
+        run: 'echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"'
+
+      - name: "Restore collection dependencies"
+        id: "collections"
+        uses: "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"  # v4.x
+        with:
+          path: "~/.ansible/collections"
+          key: >-
+            collections-${{ steps.week.outputs.week }}-${{
+            hashFiles('ansible_collections/hacode/infra/requirements.yml') }}
 
       - name: "Install collection dependencies"
+        if: "steps.collections.outputs.cache-hit != 'true'"
         working-directory: "ansible_collections/hacode/infra"
-        run: "ansible-galaxy collection install --no-cache -r requirements.yml"
+        # --no-cache: a transient Galaxy error leaves a half-written response-cache
+        # entry that stable ansible-core turns into a fatal KeyError: 'results'.
+        run: "uvx --from ansible-core ansible-galaxy collection install --no-cache -r requirements.yml"
 
       - name: "Run molecule"
         # Run from the collection root so Ansible auto-discovers the
@@ -147,4 +205,13 @@ jobs:
         env:
           ANSIBLE_FORCE_COLOR: "1"
           PY_COLORS: "1"
-        run: "molecule test -s ${{ matrix.scenario }}"
+          ANSIBLE_COLLECTIONS_PATH: "${{ github.workspace }}:~/.ansible/collections"
+          MOLECULE_PRERUN: "false"
+        # `--destroy never`: removing the containers directly is faster, and the next scenario needs their names.
+        run: |
+          status=0
+          for scenario in ${{ matrix.scenarios }}; do
+            molecule test --destroy never -s "$scenario" || status=1
+            docker ps --all --quiet | xargs --no-run-if-empty docker rm --force --volumes > /dev/null
+          done
+          exit "$status"

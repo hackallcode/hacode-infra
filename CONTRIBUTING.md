@@ -245,9 +245,13 @@ on a specific role; the all-scenario run is too slow for a tight
 loop. Running CI on every push is fine, but it's polite to make a
 reasonable effort locally first.
 
-CI itself fans out into about twenty jobs per PR: a handful of
-sanity / lint passes across the supported `ansible-core` versions,
-and one molecule job per scenario. Transient flakes happen —
+CI itself fans out into just under twenty jobs per PR: one with the
+linters, `ansible-lint` on every supported `ansible-core` version
+included, and the molecule scenarios, the short ones sharing a job. The whole run should
+stay within five minutes. GitHub runs twenty jobs at a time, so one
+more makes some job wait for another: add a new scenario to a short
+job in `ci.yml`, and split one that outgrows four minutes. Transient
+flakes happen —
 container registry timeouts, runner deaths, a TLS handshake that
 fails on retry. Those can be re-queued without changing the diff.
 Real regressions get a reproduction first; *then* a fix.

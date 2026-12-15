@@ -9,7 +9,7 @@ COLLECTION_ROOT := $(CURDIR)/.collection-root
 COLLECTION_LINK := $(COLLECTION_ROOT)/ansible_collections/hacode/infra
 
 SCENARIOS := app certbot certificate docker derper etcd failover gitlab_runner gost \
-             headscale k3s machine maria_db nats nginx node_js \
+             headscale k3s machine machine_firewall maria_db nats nginx node_js \
              php postgres prometheus ssh_tunnel tailscale wireguard
 
 # Note: do NOT add `test/molecule/<scenario>` here. Listing those in

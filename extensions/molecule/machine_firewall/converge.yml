@@ -1,0 +1,8 @@
+- name: "Converge: firewall interface selection and persistence"
+  hosts: "all"
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: "Run the interface zone cases"
+      ansible.builtin.import_tasks: "tasks/firewall_cases.yml"

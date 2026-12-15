@@ -24,6 +24,9 @@ provisioner:
       result_format: "yaml"
       gathering: "smart"
       fact_caching: "memory"
+    connection:
+      # One `docker exec` per task instead of one per file copy, chmod and run.
+      pipelining: true
   options:
     D: true
   env:
@@ -32,6 +35,9 @@ provisioner:
     group_vars:
       all:
         ansible_python_interpreter: "auto_silent"
+
+# Prerun installs the working tree as a collection. CI has it on ANSIBLE_COLLECTIONS_PATH already.
+prerun: ${MOLECULE_PRERUN:-true}
 
 verifier:
   name: "ansible"

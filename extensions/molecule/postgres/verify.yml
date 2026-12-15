@@ -117,21 +117,3 @@
       register: "row"
       changed_when: false
       failed_when: "row.stdout != 'kept'"
-
-# The vfs storage driver keeps a full copy of every image layer: left to `destroy`, the gigabytes outlast the docker
-# API timeout.
-- name: "Clean up: nested docker"
-  hosts: "all"
-  become: true
-  gather_facts: false
-
-  tasks:
-    - name: "Remove the containers"
-      ansible.builtin.command:
-        cmd: "docker rm -f molecule-single molecule-cluster"
-      changed_when: true
-
-    - name: "Remove the images"
-      ansible.builtin.command:
-        cmd: "docker system prune --all --force"
-      changed_when: true

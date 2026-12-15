@@ -31,7 +31,7 @@ platforms:
     command: "/usr/sbin/init"
     privileged: true
     cgroupns_mode: "host"
-    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw", "/var/lib/rancher"]
     tmpfs: ["/tmp"]
     capabilities: ["SYS_ADMIN"]
     groups: ["k3s_server"]
@@ -54,7 +54,6 @@ provisioner:
         k3s_kubeconfig_local_dir: "/tmp/molecule-k3s-kubeconfig"
         k3s_kubeconfig_local_file: "{{ inventory_hostname }}.yaml"
         k3s_server_args:
-          - "--snapshotter=native"
           # Its standard Gateway API CRDs block Envoy Gateway's experimental ones.
           - "--disable=gateway-api-crd"
         # Containers lack `kmod` + can't load modules; skip role's
