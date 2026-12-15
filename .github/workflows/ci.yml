@@ -82,21 +82,35 @@ jobs:
         # entry that stable ansible-core turns into a fatal KeyError: 'results'.
         run: "uvx --from ansible-core ansible-galaxy collection install --no-cache -r requirements.yml"
 
-      # All versions in one job, to stay within the jobs GitHub runs at once: see the molecule matrix.
+      # All versions at once: one run keeps two of the four CPUs busy. Each gets its own tree and home, as ansible-lint
+      # installs the collection into both.
       - name: "ansible-lint"
         working-directory: "ansible_collections/hacode/infra"
         env:
           VERSIONS: "stable-2.16 stable-2.17 stable-2.18 stable-2.19 stable-2.20"
         run: |
+          lint() {
+            dir="$RUNNER_TEMP/$1"
+            tree="$dir/ansible_collections/hacode/infra"
+            uv venv --quiet --python 3.12 "$dir/venv"
+            uv pip install --quiet --python "$dir/venv" \
+              "https://github.com/ansible/ansible/archive/$1.tar.gz" ansible-lint
+            mkdir -p "$tree" "$dir/.ansible"
+            cp -R . "$tree"
+            cp -R ~/.ansible/collections "$dir/.ansible/"
+            cd "$tree"
+            HOME="$dir" PATH="$dir/venv/bin:$PATH" ansible-lint
+          }
           for version in $VERSIONS; do
-            uv venv --quiet "$RUNNER_TEMP/$version" && uv pip install --quiet --python "$RUNNER_TEMP/$version" \
-              "https://github.com/ansible/ansible/archive/$version.tar.gz" ansible-lint &
+            # `bash -e` ends the group before `touch` if anything in it fails.
+            { (lint "$version") > "$RUNNER_TEMP/$version.log" 2>&1; touch "$RUNNER_TEMP/$version.ok"; } &
           done
           wait
           status=0
           for version in $VERSIONS; do
             echo "==> $version"
-            PATH="$RUNNER_TEMP/$version/bin:$PATH" ansible-lint || status=1
+            cat "$RUNNER_TEMP/$version.log"
+            [ -e "$RUNNER_TEMP/$version.ok" ] || status=1
           done
           exit "$status"
 
