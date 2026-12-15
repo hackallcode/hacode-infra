@@ -1,0 +1,137 @@
+- name: "Verify: postgres role"
+  hosts: "all"
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: "The application logs in, its database uses the built-in locale and has the extension"
+      ansible.builtin.command:
+        argv:
+          - "docker"
+          - "exec"
+          - "-e"
+          - "PGPASSWORD=moleculeAppPw"
+          - "{{ item.name }}"
+          - "psql"
+          - "-XqAt"
+          - "-h"
+          - "127.0.0.1"
+          - "-p"
+          - "{{ item.port }}"
+          - "-U"
+          - "molecule_app"
+          - "-d"
+          - "molecule_db"
+          - "-c"
+          - >-
+            SELECT datlocprovider, datlocale, current_setting('shared_buffers'), 'Ann'::citext = 'ANN'
+            FROM pg_database WHERE datname = current_database()
+      loop:
+        - {name: "molecule-single", port: "5432"}
+        - {name: "molecule-cluster", port: "5432"}
+      register: "login"
+      changed_when: false
+      failed_when: "login.stdout != 'b|C.UTF-8|32MB|t'"
+
+    - name: "The single server refuses the superuser over the network"
+      ansible.builtin.command:
+        cmd: >-
+          docker exec -e PGPASSWORD=moleculeSuperPw molecule-single
+          psql -h 127.0.0.1 -U postgres -c "SELECT 1"
+      register: "superuser"
+      changed_when: false
+      failed_when: "superuser.rc == 0 or 'pg_hba.conf rejects' not in superuser.stderr"
+
+    - name: "Patroni leads the cluster"
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8008/cluster"
+        return_content: true
+      register: "cluster"
+      failed_when: "cluster.json.members[0].role != 'leader'"
+
+    - name: "Changing the cluster needs the password"
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8008/config"
+        method: "PATCH"
+        body_format: "json"
+        body: {ttl: 60}
+        status_code: 401
+
+- name: "Verify: postgres backup round trip"
+  hosts: "all"
+  become: true
+  gather_facts: false
+
+  vars:
+    postgres_name: "molecule-cluster"
+    postgres_members: [{name: "molecule", address: "127.0.0.1"}]
+    postgres_backup_local_dir: "/tmp/molecule-postgres-backups/{{ inventory_hostname }}"
+    _schema: "/tmp/molecule-postgres-schema-{{ inventory_hostname }}.sql"
+    _sql: ["docker", "exec", "-u", "postgres", "molecule-cluster", "psql", "-XqAt", "-d", "molecule_db", "-c"]
+
+  tasks:
+    - name: "Write a schema file"
+      ansible.builtin.copy:
+        content: |
+          CREATE TABLE t (v text);
+
+          INSERT INTO t VALUES ('kept');
+        dest: "{{ _schema }}"
+        mode: "0644"
+      delegate_to: "localhost"
+      become: false
+
+    - name: "Load the schema, the second time into a database that has it"
+      ansible.builtin.include_role:
+        name: "hacode.infra.postgres"
+        tasks_from: "schema"
+      vars:
+        postgres_databases: [{name: "molecule_db", owner: "molecule_app", schema: "{{ _schema }}"}]
+      loop: [1, 2]
+
+    - name: "The table belongs to the owner and was filled once"
+      ansible.builtin.command:
+        argv: "{{ _sql + [\"SELECT tableowner, (SELECT count(*) FROM t) FROM pg_tables WHERE tablename = 't'\"] }}"
+      register: "table"
+      changed_when: false
+      failed_when: "table.stdout != 'molecule_app|1'"
+
+    - name: "Run backup"
+      ansible.builtin.include_role:
+        name: "hacode.infra.postgres"
+        tasks_from: "backup"
+
+    - name: "Drop the table"
+      ansible.builtin.command:
+        argv: "{{ _sql + ['DROP TABLE t'] }}"
+      changed_when: true
+
+    - name: "Run restore"
+      ansible.builtin.include_role:
+        name: "hacode.infra.postgres"
+        tasks_from: "restore"
+
+    - name: "The row is back"
+      ansible.builtin.command:
+        argv: "{{ _sql + ['SELECT v FROM t'] }}"
+      register: "row"
+      changed_when: false
+      failed_when: "row.stdout != 'kept'"
+
+# The vfs storage driver keeps a full copy of every image layer: left to `destroy`, the gigabytes outlast the docker
+# API timeout.
+- name: "Clean up: nested docker"
+  hosts: "all"
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: "Remove the containers"
+      ansible.builtin.command:
+        cmd: "docker rm -f molecule-single molecule-cluster"
+      changed_when: true
+
+    - name: "Remove the images"
+      ansible.builtin.command:
+        cmd: "docker system prune --all --force"
+      changed_when: true

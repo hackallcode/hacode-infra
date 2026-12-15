@@ -1,0 +1,11 @@
+# Sets _postgres_is_primary: in a cluster only the primary takes changes.
+- name: "Check whether this server is the primary"
+  ansible.builtin.command:
+    argv: "{{ _postgres_psql + ['-c', 'SELECT NOT pg_is_in_recovery()'] }}"
+  register: "_postgres_role"
+  changed_when: false
+  check_mode: false
+
+- name: "Remember the answer"
+  ansible.builtin.set_fact:
+    _postgres_is_primary: "{{ _postgres_role.stdout | trim == 't' }}"

@@ -1,0 +1,62 @@
+# ===== instance =====
+# Compose project, container name and directory under /opt; two instances on a host need different names and ports.
+postgres_name: "{{ inventory_hostname | replace('_', '-') }}"
+# Every member of a cluster runs the same image: text indexes depend on the C library, and a replica on another one
+# can return wrong results.
+postgres_image: "postgres:18"
+postgres_port: 5432
+# Addresses the server listens on besides postgres_address: localhost and the docker bridge for local containers.
+# A cluster member always listens on 127.0.0.1 too.
+postgres_local_addresses: ["127.0.0.1", "172.17.0.1"]
+# Set in the database on the first start only; a later change needs `\password postgres` on the primary first.
+postgres_superuser_password: ""
+# Networks whose clients log in with a password; the superuser is let in from postgres_members only.
+# 127.0.0.1/32 is always among them.
+postgres_client_cidrs: ["127.0.0.1/32", "172.16.0.0/12"]
+# Server settings. max_connections and the other settings Patroni keeps equal on all members go to
+# postgres_patroni_dcs instead when the instance is a cluster member.
+postgres_parameters: {}
+# Compose keys of the service that limit it: mem_limit, cpus, cpu_shares, ...
+postgres_limits: {}
+
+# ===== databases =====
+# [{name, password}]
+postgres_users: []
+# [{name, owner, extensions: [], schema}]; schema: a SQL file on the controller that `schema` loads.
+postgres_databases: []
+
+# ===== cluster =====
+# [{name, address}], the same list on every member; []: a single server without Patroni.
+postgres_members: []
+# This member's name and the address the other members reach it at, e.g. its tailnet address.
+postgres_member: "{{ inventory_hostname }}"
+postgres_address: ""
+postgres_cluster_name: "{{ postgres_name }}"
+postgres_patroni_version: "4.1.6"
+postgres_patroni_port: 8008
+# Guards the REST calls that change the cluster.
+postgres_patroni_password: ""
+# Set in the database on the first start only; a later change needs `\password replicator` on the primary first.
+postgres_replication_password: ""
+# ["host:port"] of etcd, and a client certificate on this host that etcd accepts.
+postgres_etcd_hosts: []
+postgres_etcd_tls:
+  ca: "/etc/etcd/pki/ca.crt"
+  cert: "/etc/etcd/pki/member.crt"
+  key: "/etc/etcd/pki/member.key"
+# true: this member becomes the primary only by `switchover`, never on its own. Set on every member but one it turns
+# automatic failover off; that one still returns as the primary after a reboot, which a paused cluster does not.
+postgres_patroni_nofailover: false
+# Deep-merged over the cluster-wide Patroni settings on every run. failsafe_mode keeps the primary writable while
+# etcd is unreachable as long as it sees every other member; wal_keep_size is how far behind a replica may return and
+# still catch up, max_slot_wal_keep_size how much a stuck one may hold on the disk.
+postgres_patroni_dcs: {}
+# `switchover`: the member that becomes the primary.
+postgres_switchover_to: ""
+
+# ===== backup =====
+# `backup` pulls `<YYYYMMDDTHHMMSSZ>_<postgres_name>_<db>.dump` to the controller, `restore` loads the latest one of
+# each database into an empty database; postgres_database limits both to one.
+postgres_database: ""
+postgres_backup_local_dir: "{{ hacode_backups_dir }}/postgres"
+postgres_backup_remote_dir: "{{ hacode_backups_remote_dir }}/postgres"

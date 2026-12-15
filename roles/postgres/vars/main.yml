@@ -1,0 +1,82 @@
+_postgres_dir: "/opt/{{ postgres_name }}"
+_postgres_cluster: "{{ postgres_members | length > 0 }}"
+# The postgres user of the Debian-based image.
+_postgres_uid: "999"
+_postgres_psql: >-
+  {{ ['docker', 'exec', '-i', '-u', 'postgres', postgres_name,
+      'psql', '-XqAt', '-p', _postgres_inner_port | string, '-v', 'ON_ERROR_STOP=1'] }}
+_postgres_selected_databases: >-
+  {{ postgres_databases | map(attribute='name')
+     | select('in', [postgres_database] if postgres_database else postgres_databases | map(attribute='name')) }}
+# Inside the container: a cluster member shares the host network.
+_postgres_inner_port: "{{ postgres_port if _postgres_cluster else 5432 }}"
+_postgres_patroni_url: "http://{{ postgres_address }}:{{ postgres_patroni_port }}"
+
+# `switchover` lifts the tag of its target for the time of the move.
+_postgres_nofailover: "{{ postgres_patroni_nofailover | bool }}"
+
+_postgres_dcs_defaults:
+  ttl: 60
+  loop_wait: 10
+  retry_timeout: 20
+  maximum_lag_on_failover: 1048576
+  failsafe_mode: true
+  # Keeping the slots of absent members leaves a nofailover primary with no slots at all, so its replicas stop.
+  # wal_keep_size covers the absence instead.
+  member_slots_ttl: 0
+  postgresql:
+    use_pg_rewind: true
+    use_slots: true
+    parameters:
+      max_connections: 50
+      wal_keep_size: "512MB"
+      max_slot_wal_keep_size: "1GB"
+_postgres_dcs: "{{ _postgres_dcs_defaults | combine(postgres_patroni_dcs, recursive=true) }}"
+
+# Localhost is always let in: the role logs in from there to tell whether a user's password is current.
+_postgres_hba: >-
+  {{ ['local all postgres peer', 'local replication replicator scram-sha-256']
+     + (['host all postgres ', 'host replication replicator ']
+        | product(postgres_members | map(attribute='address'), ['/32 scram-sha-256']) | map('join') | list)
+     + ['host all postgres all reject', 'host all replicator all reject']
+     + (['host all all '] | product((postgres_client_cidrs + ['127.0.0.1/32']) | unique, [' scram-sha-256'])
+        | map('join') | list) }}
+
+_postgres_patroni_config:
+  scope: "{{ postgres_cluster_name }}"
+  name: "{{ postgres_member }}"
+  restapi:
+    listen: "{{ postgres_address }}:{{ postgres_patroni_port }}"
+    connect_address: "{{ postgres_address }}:{{ postgres_patroni_port }}"
+    authentication: {username: "patroni", password: "{{ postgres_patroni_password }}"}
+  ctl:
+    authentication: {username: "patroni", password: "{{ postgres_patroni_password }}"}
+  etcd3:
+    hosts: "{{ postgres_etcd_hosts }}"
+    protocol: "https"
+    cacert: "/etc/patroni/pki/ca.crt"
+    cert: "/etc/patroni/pki/client.crt"
+    key: "/etc/patroni/pki/client.key"
+  bootstrap:
+    dcs: "{{ _postgres_dcs }}"
+    initdb:
+      - encoding: "UTF8"
+      - locale-provider: "builtin"
+      - builtin-locale: "C.UTF-8"
+      - "data-checksums"
+  postgresql:
+    listen: >-
+      {{ (postgres_local_addresses + [postgres_address, '127.0.0.1']) | unique | join(',') }}:{{ postgres_port }}
+    connect_address: "{{ postgres_address }}:{{ postgres_port }}"
+    use_unix_socket: true
+    use_unix_socket_repl: true
+    data_dir: "/var/lib/postgresql/data"
+    bin_dir: "/usr/lib/postgresql/{{ postgres_image | regex_search(':(\\d+)', '\\1') | first }}/bin"
+    pgpass: "/tmp/pgpass"
+    authentication:
+      superuser: {username: "postgres", password: "{{ postgres_superuser_password }}"}
+      replication: {username: "replicator", password: "{{ postgres_replication_password }}"}
+    parameters: "{{ {'unix_socket_directories': '/var/run/postgresql'} | combine(postgres_parameters) }}"
+    pg_hba: "{{ _postgres_hba }}"
+  tags:
+    nofailover: "{{ _postgres_nofailover }}"

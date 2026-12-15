@@ -1,0 +1,59 @@
+# postgres scenario: a single server and a one-member Patroni cluster with etcd side by side; verify checks users,
+# databases, the extension, the client rules and a backup round trip. Replication needs a second host.
+
+driver:
+  name: "docker"
+
+platforms:
+  - name: "almalinux10"
+    image: "almalinux:10"
+    command: "/usr/sbin/init"
+    privileged: true
+    cgroupns_mode: "host"
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    tmpfs: ["/tmp"]
+    capabilities: ["SYS_ADMIN"]
+  - name: "rocky10"
+    image: "geerlingguy/docker-rockylinux10-ansible:latest"
+    pre_build_image: true
+    command: "/usr/sbin/init"
+    privileged: true
+    cgroupns_mode: "host"
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    tmpfs: ["/tmp"]
+    capabilities: ["SYS_ADMIN"]
+  - name: "ubuntu2204"
+    image: "geerlingguy/docker-ubuntu2204-ansible:latest"
+    pre_build_image: true
+    command: "/lib/systemd/systemd"
+    privileged: true
+    cgroupns_mode: "host"
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    tmpfs: ["/tmp"]
+    capabilities: ["SYS_ADMIN"]
+  - name: "ubuntu2404"
+    image: "geerlingguy/docker-ubuntu2404-ansible:latest"
+    pre_build_image: true
+    command: "/lib/systemd/systemd"
+    privileged: true
+    cgroupns_mode: "host"
+    volumes: ["/sys/fs/cgroup:/sys/fs/cgroup:rw"]
+    tmpfs: ["/tmp"]
+    capabilities: ["SYS_ADMIN"]
+
+provisioner:
+  name: "ansible"
+  inventory:
+    group_vars:
+      all:
+        etcd_name: "molecule"
+        etcd_address: "127.0.0.1"
+        etcd_members: [{name: "molecule", address: "127.0.0.1"}]
+        # The docker bridge address is missing in nested docker until a container uses it.
+        postgres_local_addresses: ["127.0.0.1"]
+        # Without localhost: the role adds it, or its password check would fail and report a change on every run.
+        postgres_client_cidrs: ["172.16.0.0/12"]
+        postgres_superuser_password: "moleculeSuperPw"
+        postgres_users: [{name: "molecule_app", password: "moleculeAppPw"}]
+        postgres_databases: [{name: "molecule_db", owner: "molecule_app", extensions: ["citext"]}]
+        postgres_parameters: {shared_buffers: "32MB"}

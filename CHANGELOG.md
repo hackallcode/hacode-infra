@@ -9,15 +9,25 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Breaking changes
 
-- `etcd` and `headscale_failover` roles are removed: `nats` and `failover`
-  replace them. Before upgrading, with this collection's previous release:
-  run `headscale_failover` with `headscale_failover_state: absent` on every
-  candidate (its unit, state and `headscale_failover.prom` go), move the
-  service to `failover`, then stop etcd and delete its unit, binaries, config
-  and data dir on every member; the removed roles cannot do it afterwards.
+- `headscale_failover` role is removed: `failover` with `nats` replaces it.
+  Before upgrading, with this collection's previous release: run it with
+  `headscale_failover_state: absent` on every candidate (its unit, state and
+  `headscale_failover.prom` go) and move the service to `failover`. If nothing
+  else uses etcd, stop it and delete its unit, binaries, config and data dir
+  on every member; the `etcd` role does not remove them.
 
 ### Added
 
+- `postgres` role: Postgres in Docker compose, a single server or, with
+  `postgres_members`, a Patroni cluster member that elects its primary in etcd.
+  Every member runs the same image and the built-in `C.UTF-8` locale, so a
+  replica on a host with another C library keeps valid text indexes. Users,
+  databases and extensions come from variables; `schema` fills empty databases
+  from SQL files, `backup` / `restore` move custom-format dumps, `switchover`
+  changes the primary, and `postgres_patroni_nofailover` keeps a member from
+  becoming the primary on its own. The `prometheus` role's `Patroni*` alerts
+  read Patroni's own `/metrics`.
+- `etcd` role is back, now for Patroni.
 - `nats` role: a NATS server with JetStream in a cluster from the upstream
   release, TLS with client certificates for clients and routes signed by a CA
   from variables. Routes ping every two seconds, so a server that died without

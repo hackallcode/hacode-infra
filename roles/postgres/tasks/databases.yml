@@ -1,0 +1,71 @@
+- name: "Find the primary"
+  tags: ["databases"]
+  ansible.builtin.include_tasks:
+    file: "_primary.yml"
+    apply:
+      tags: ["databases"]
+
+# A login over TCP tells whether the password is current: a stored verifier is salted and cannot be compared.
+- name: "Create users and set passwords that do not work yet"
+  tags: ["databases"]
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      password="$(cat)"
+      if printf '%s' "$password" | docker exec -i {{ postgres_name | quote }} sh -c \
+        'PGPASSWORD="$(cat)" psql -XqAt -h 127.0.0.1 \
+         -p "$1" -U "$2" -d postgres -c "SELECT 1"' \
+        sh {{ _postgres_inner_port }} {{ item.name | quote }} >/dev/null 2>&1; then exit 0; fi
+      {
+        printf "\\set name '%s'\n\\set password '%s'\n" {{ item.name | quote }} "$password"
+        cat <<'SQL'
+      SELECT format('CREATE ROLE %I LOGIN', :'name')
+      WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'name') \gexec
+      SET log_statement = 'none';
+      ALTER ROLE :"name" LOGIN PASSWORD :'password';
+      SQL
+      } | {{ _postgres_psql | map('quote') | join(' ') }}
+      echo changed
+    stdin: "{{ item.password }}"
+    stdin_add_newline: false
+    executable: "/bin/bash"
+  loop: "{{ postgres_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: "_postgres_user"
+  changed_when: "'changed' in _postgres_user.stdout"
+  no_log: true
+  when: "_postgres_is_primary"
+
+- name: "Create databases"
+  tags: ["databases"]
+  ansible.builtin.command:
+    argv: "{{ _postgres_psql + ['-v', 'name=' ~ item.name, '-v', 'owner=' ~ item.owner] }}"
+    stdin: |
+      SELECT format('CREATE DATABASE %I OWNER %I', :'name', :'owner')
+      WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
+      \if :ROW_COUNT
+      \echo changed
+      \endif
+      SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', :'name') \gexec
+  loop: "{{ postgres_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: "_postgres_db"
+  changed_when: "'changed' in _postgres_db.stdout"
+  when: "_postgres_is_primary"
+
+- name: "Create extensions"
+  tags: ["databases"]
+  ansible.builtin.command:
+    argv: "{{ _postgres_psql + ['-d', item.0.name, '-v', 'extension=' ~ item.1] }}"
+    stdin: |
+      SET client_min_messages = error;
+      SELECT 'changed' WHERE NOT EXISTS (SELECT FROM pg_extension WHERE extname = :'extension');
+      CREATE EXTENSION IF NOT EXISTS :"extension";
+  loop: "{{ postgres_databases | subelements('extensions', skip_missing=true) }}"
+  loop_control:
+    label: "{{ item.0.name }}: {{ item.1 }}"
+  register: "_postgres_extension"
+  changed_when: "'changed' in _postgres_extension.stdout"
+  when: "_postgres_is_primary"

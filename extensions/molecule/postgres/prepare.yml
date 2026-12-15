@@ -1,0 +1,106 @@
+- name: "Prepare: a CA for etcd"
+  hosts: "localhost"
+  gather_facts: false
+
+  tasks:
+    - name: "Create the CA dir"
+      ansible.builtin.file:
+        path: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca"
+        state: "directory"
+        mode: "0700"
+
+    - name: "Create the CA key"
+      community.crypto.openssl_privatekey:
+        path: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca/ca.key"
+        type: "ECC"
+        curve: "secp256r1"
+
+    - name: "Create the CA request"
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca/ca.key"
+        common_name: "molecule etcd CA"
+        basic_constraints: ["CA:TRUE"]
+        basic_constraints_critical: true
+        key_usage: ["keyCertSign", "cRLSign"]
+        key_usage_critical: true
+      register: "ca_csr"
+
+    - name: "Self-sign the CA"
+      community.crypto.x509_certificate:
+        path: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca/ca.crt"
+        csr_content: "{{ ca_csr.csr }}"
+        privatekey_path: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca/ca.key"
+        provider: "selfsigned"
+
+- name: "Prepare: install docker on the target (postgres deploys via compose)"
+  hosts: "all"
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: "Install dnf-plugins-core for docker-ce.repo (RHEL)"
+      ansible.builtin.package:
+        name: "dnf-plugins-core"
+        state: "present"
+      when: "ansible_os_family == 'RedHat'"
+
+    - name: "Ensure /etc/apt/keyrings exists (Debian)"
+      ansible.builtin.file:
+        path: "/etc/apt/keyrings"
+        state: "directory"
+        mode: "0755"
+      when: "ansible_os_family == 'Debian'"
+
+    - name: "Install ca-certificates (Debian)"
+      ansible.builtin.apt:
+        name: "ca-certificates"
+        state: "present"
+        update_cache: true
+      when: "ansible_os_family == 'Debian'"
+
+    # Docker-in-Docker on Docker Desktop's linuxkit kernel can't use the
+    # default overlay2 storage driver (whiteout file conversion fails).
+    # Force vfs — slower but works in nested containers.
+    - name: "Ensure docker config dir exists"
+      ansible.builtin.file:
+        path: "/etc/docker"
+        state: "directory"
+        mode: "0755"
+
+    - name: "Configure dockerd to use vfs storage (nested-container friendly)"
+      ansible.builtin.copy:
+        dest: "/etc/docker/daemon.json"
+        mode: "0644"
+        content: |
+          {"storage-driver": "vfs"}
+
+    - name: "Install the docker role"
+      ansible.builtin.include_role:
+        name: "hacode.infra.docker"
+
+    # For the backup round trip in verify.
+    - name: "Install rsync, tar and gzip"
+      ansible.builtin.package:
+        name: ["rsync", "tar", "gzip"]
+        state: "present"
+
+    - name: "Install python3-cryptography (dnf)"
+      ansible.builtin.dnf:
+        name: "python3-cryptography"
+        state: "present"
+      when: "ansible_facts.os_family == 'RedHat'"
+
+    - name: "Install python3-cryptography (apt)"
+      ansible.builtin.apt:
+        name: "python3-cryptography"
+        state: "present"
+        update_cache: true
+      when: "ansible_facts.os_family == 'Debian'"
+
+    - name: "Run etcd"
+      ansible.builtin.include_role:
+        name: "hacode.infra.etcd"
+      vars:
+        ca_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/etcd-ca"
+        etcd_ca_key: "{{ lookup('ansible.builtin.file', ca_dir ~ '/ca.key') }}"
+        etcd_ca_cert: "{{ lookup('ansible.builtin.file', ca_dir ~ '/ca.crt') }}"

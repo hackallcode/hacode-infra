@@ -1,0 +1,24 @@
+- name: "Name the dump of {{ db_name }}"
+  tags: ["backup"]
+  ansible.builtin.set_fact:
+    _postgres_dump: "{{ postgres_backup_remote_dir }}/{{ hacode_backup_stamp }}_{{ postgres_name }}_{{ db_name }}.dump"
+
+- name: "Dump database {{ db_name }}"
+  tags: ["backup"]
+  ansible.builtin.shell:
+    cmd: >-
+      umask 077;
+      docker exec -u postgres {{ postgres_name | quote }}
+      pg_dump -p {{ _postgres_inner_port }} -Fc {{ db_name | quote }} > {{ _postgres_dump | quote }}
+  changed_when: true
+
+- name: "Move the dump of {{ db_name }} to the controller"
+  tags: ["backup"]
+  ansible.builtin.include_role:
+    name: "hacode.infra.common"
+    tasks_from: "pull"
+    apply:
+      tags: ["backup"]
+  vars:
+    hacode_pull_src: "{{ _postgres_dump }}"
+    hacode_pull_dest_dir: "{{ postgres_backup_local_dir }}"

@@ -1,0 +1,31 @@
+- name: "Find the primary"
+  tags: ["backup"]
+  ansible.builtin.include_tasks:
+    file: "_primary.yml"
+    apply:
+      tags: ["backup"]
+
+- name: "Create a directory for backups"
+  tags: ["backup"]
+  ansible.builtin.file:
+    path: "{{ postgres_backup_remote_dir }}"
+    state: "directory"
+    mode: "0700"
+  when: "_postgres_is_primary"
+
+- name: "Get current time"
+  tags: ["backup"]
+  ansible.builtin.setup:
+    filter: ["ansible_date_time"]
+  run_once: true
+
+- name: "Back up databases"
+  tags: ["backup"]
+  ansible.builtin.include_tasks:
+    file: "backup-db.yml"
+    apply:
+      tags: ["backup"]
+  loop: "{{ _postgres_selected_databases }}"
+  loop_control:
+    loop_var: "db_name"
+  when: "_postgres_is_primary"

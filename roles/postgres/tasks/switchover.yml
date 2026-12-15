@@ -1,0 +1,25 @@
+- name: "Check the target member"
+  tags: ["switchover"]
+  ansible.builtin.assert:
+    that: "postgres_switchover_to in (postgres_members | map(attribute='name'))"
+    fail_msg: "postgres_switchover_to must be one of {{ postgres_members | map(attribute='name') | join(', ') }}"
+    quiet: true
+
+- name: "Promote this member"
+  tags: ["switchover"]
+  ansible.builtin.include_tasks:
+    file: "_promote.yml"
+    apply:
+      tags: ["switchover"]
+  when: "postgres_member == postgres_switchover_to"
+
+- name: "Wait until {{ postgres_switchover_to }} is the primary"
+  tags: ["switchover"]
+  vars:
+    _target: "{{ postgres_members | selectattr('name', 'equalto', postgres_switchover_to) | first }}"
+  ansible.builtin.uri:
+    url: "http://{{ _target.address }}:{{ postgres_patroni_port }}/primary"
+  register: "_postgres_new_primary"
+  until: "_postgres_new_primary.status == 200"
+  retries: 30
+  delay: 3

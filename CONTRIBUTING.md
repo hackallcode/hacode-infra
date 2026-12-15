@@ -211,11 +211,10 @@ section instead.
 
 ## PR descriptions
 
-The description is a `## Summary` — a short prose explanation of what
-changes and why (with the occasional code block when it helps).
-Cross-reference issues, prior PRs, or commit hashes when they
-motivate the change. If there's a breaking move, name it in the
-summary.
+The description is a short prose explanation of what changes and why
+(with the occasional code block when it helps). Cross-reference
+issues, prior PRs, or commit hashes when they motivate the change. If
+there's a breaking move, name it in the description.
 
 The **test plan doesn't go in the description**. Post it as a review
 thread on the PR — a comment listing what you plan to run (or ran)

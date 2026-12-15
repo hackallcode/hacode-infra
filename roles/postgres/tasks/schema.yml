@@ -1,0 +1,28 @@
+- name: "Find the primary"
+  tags: ["schema"]
+  ansible.builtin.include_tasks:
+    file: "_primary.yml"
+    apply:
+      tags: ["schema"]
+
+- name: "Load the schema into databases without tables"
+  tags: ["schema"]
+  ansible.builtin.command:
+    argv: "{{ _postgres_psql + ['-d', item.name, '-v', 'owner=' ~ item.owner] }}"
+    stdin: |
+      SELECT NOT EXISTS (
+        SELECT FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+      ) AS empty \gset
+      \if :empty
+      BEGIN;
+      SET LOCAL ROLE :"owner";
+      {{ lookup('ansible.builtin.file', item.schema) }}
+      COMMIT;
+      \echo schema loaded
+      \endif
+  loop: "{{ postgres_databases | selectattr('schema', 'defined') }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: "_postgres_schema"
+  changed_when: "'schema loaded' in _postgres_schema.stdout"
+  when: "_postgres_is_primary"
