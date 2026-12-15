@@ -19,6 +19,9 @@
     _am_template_files: "{{ alertmanager_extra_template_files }}"
     _am_rendered_templates: >-
       {{ ['instance-emojis.tmpl'] + (['telegram-alert.tmpl'] if alertmanager_bundled_templates_enabled else []) }}
+    # Copies of an alert from Prometheus servers watching the same hosts differ only in these labels, the
+    # upstream role's default external label included; the Telegram message merges them into one item.
+    _am_copy_labels: "{{ ['observer'] + (prometheus_external_labels | default({'environment': ''}) | list) }}"
     _am_inhibit_rules: >-
       {{ ([{'source_matchers': ['severity="critical"'],
             'target_matchers': ['severity="warning"'],

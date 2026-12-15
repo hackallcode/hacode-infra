@@ -59,7 +59,9 @@ its `description` annotation, or `summary` without one, less a final period.
 Prometheus servers that watch the same hosts each send their own copy of an alert. An `observer` label naming the
 server's host, set through `prometheus_alert_relabel_configs`, keeps the copies apart, so one that sees a host down and
 one that sees it up do not flip a shared alert between firing and resolved; the item then shows 👀 and the emoji of each
-observer that sees it. Without the label, the copies are one alert and the item shows no observers.
+observer that sees it. The item merges the copies whose labels match but for `observer` and the external labels of
+`prometheus_external_labels`, so a description with a value that differs between the servers stays one item, with
+the text of the copy that fired first. Without the label, the copies are one alert and the item shows no observers.
 
 A project rule reads well with a `category` label (`memory`, `cpu`, `disk`, `network`, `host`, `clock`, `services`,
 `mesh`, `monitoring`) and a `description` that names the host and the value. A route with `group_by: []` puts all it

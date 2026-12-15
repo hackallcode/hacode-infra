@@ -121,6 +121,11 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 
 ### Fixed
 
+- `prometheus` role: the Telegram message merges copies of an alert from
+  several observers by their labels, less `observer` and the external labels,
+  rather than by their text. A description with a value, like the CPU share,
+  differed between servers, so each observer's copy was its own item and
+  counted as one more alert firing.
 - `prometheus` role: `AliveCheck` reads `Monitoring is alive` on every server,
   so the copies from servers with an `observer` label merge into one item with
   each observer's emoji, rather than one item per server named by its
