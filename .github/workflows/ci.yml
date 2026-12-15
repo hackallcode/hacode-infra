@@ -68,11 +68,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Two versions per job, to stay within the jobs GitHub runs at once: see the molecule matrix.
+        # Several versions per job, to stay within the jobs GitHub runs at once: see the molecule matrix.
         ansible:
           - "stable-2.16 stable-2.17"
-          - "stable-2.18 stable-2.19"
-          - "stable-2.20"
+          - "stable-2.18 stable-2.19 stable-2.20"
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -122,7 +121,7 @@ jobs:
           exit "$status"
 
   molecule:
-    name: "molecule (${{ matrix.scenarios }})"
+    name: "molecule (${{ matrix.scenarios }}${{ matrix.platforms && format(': {0}', matrix.platforms) }})"
     runs-on: "ubuntu-latest"
     strategy:
       fail-fast: false
@@ -130,22 +129,25 @@ jobs:
         # GitHub runs twenty jobs at once and starts them in no particular order, so a job over that number can wait
         # for a long one. Keep all the jobs of this workflow within twenty: short scenarios share one.
         scenarios:
-          - "app nats singbox"
-          - "certbot gitlab_runner"
-          - "certificate ssh_tunnel"
+          - "app machine_firewall"
+          - "certbot php"
+          - "certificate singbox"
           - "derper"
           - "docker wireguard"
           - "etcd failover"
-          - "gost machine_firewall"
+          - "gitlab_runner gost nats"
           - "headscale"
           - "k3s"
           - "k8s_addons"
           - "machine"
           - "maria_db"
           - "nginx tailscale"
-          - "node_js php"
+          - "node_js ssh_tunnel"
           - "postgres"
-          - "prometheus"
+        # The longest scenario runs its platforms in two jobs.
+        include:
+          - {scenarios: "prometheus", platforms: "almalinux10|ubuntu2204"}
+          - {scenarios: "prometheus", platforms: "rocky10|ubuntu2404"}
     steps:
       - name: "Check out collection"
         uses: "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"  # v4.x
@@ -156,6 +158,13 @@ jobs:
         uses: "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"  # v5.x
         with:
           python-version: "3.12"
+
+      - name: "Keep the platforms of this job"
+        if: "matrix.platforms"
+        working-directory: "ansible_collections/hacode/infra/extensions/molecule"
+        env:
+          PLATFORMS: "^(${{ matrix.platforms }})$"
+        run: "yq -i '.platforms |= map(select(.name | test(strenv(PLATFORMS))))' ${{ matrix.scenarios }}/molecule.yml"
 
       # In the background, as it takes as long as the steps up to molecule. Molecule pulls whatever is missing.
       - name: "Start pulling the platform images"
