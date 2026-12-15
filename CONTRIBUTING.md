@@ -245,9 +245,9 @@ on a specific role; the all-scenario run is too slow for a tight
 loop. Running CI on every push is fine, but it's polite to make a
 reasonable effort locally first.
 
-CI itself fans out into just under twenty jobs per PR: a checks job,
-`ansible-lint` on every supported `ansible-core` version, and the
-molecule scenarios, the short ones sharing a job. The whole run should
+CI itself fans out into just under twenty jobs per PR: one with the
+linters, `ansible-lint` on every supported `ansible-core` version
+included, and the molecule scenarios, the short ones sharing a job. The whole run should
 stay within five minutes. GitHub runs twenty jobs at a time, so one
 more makes some job wait for another: add a new scenario to a short
 job in `ci.yml`, and split one that outgrows four minutes. Transient
