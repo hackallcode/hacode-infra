@@ -6,6 +6,7 @@ php_packages:
   - "php-fpm"
   - "php-cli"
   - "php-mysql"
+  - "php-pgsql"
   - "php-gd"
   - "php-ldap"
   - "php-odbc"

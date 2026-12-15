@@ -33,6 +33,12 @@
       changed_when: false
       failed_when: "php_version.rc != 0"
 
+    - name: "PDO has the MySQL and PostgreSQL drivers"
+      ansible.builtin.command: "php -r 'echo implode(\" \", PDO::getAvailableDrivers());'"
+      register: "php_pdo"
+      changed_when: false
+      failed_when: "not ['mysql', 'pgsql'] is subset(php_pdo.stdout.split())"
+
     - name: "Php-fpm service is enabled"  # noqa: command-instead-of-module
       ansible.builtin.command: "systemctl is-enabled {{ php_unit.stdout | trim }}"
       register: "phpfpm_enabled"

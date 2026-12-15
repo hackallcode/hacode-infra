@@ -4,6 +4,7 @@ php_packages:
   - "php-fpm"
   - "php-cli"
   - "php-mysqlnd"
+  - "php-pgsql"
   - "php-json"
   - "php-gd"
   - "php-ldap"
