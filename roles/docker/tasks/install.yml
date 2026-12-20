@@ -170,9 +170,8 @@
   # which is what podman reports on some versions.
   when: "ansible_virtualization_type | default('') not in ['docker', 'container', 'oci', 'lxc', 'podman']"
 
-# Docker itself goes through iptables-nft and works without them, and newer
-# kernels no longer ship them. Where they exist they stay loaded for containers
-# with iptables-legacy, which cannot load modules on their own.
+# For containers with iptables-legacy, which cannot load modules themselves.
+# Docker uses iptables-nft, so a kernel without these modules is fine.
 - name: "Load legacy iptables modules where the kernel has them"
   tags: ["install"]
   community.general.modprobe:

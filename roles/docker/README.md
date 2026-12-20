@@ -64,3 +64,5 @@ Compose deployment (typically via `hacode.infra.app`, not directly):
   instead of later at daemon start with dockerd's `Extension addrtype revision 0 not supported, missing kernel module?`.
   Rebooting into the newer installed kernel is the usual remedy. Containers skip the assert — they borrow the host
   kernel and have no `/lib/modules` to load from.
+- `iptable_nat` and `iptable_filter` are optional: they serve containers with iptables-legacy, Docker itself uses
+  iptables-nft. A kernel without them logs `Failed to find module` at boot, which is harmless.
