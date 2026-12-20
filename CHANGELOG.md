@@ -202,6 +202,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `php` role: PHP sessions survive a reboot. The package's `tmpfiles.d` entry
   gave the session dir back to `root:apache` on every boot, and the pool user
   could no longer write there.
+- `machine` role: `machine_raspberry_cmdline_params` is written on a Raspberry
+  Pi. The timestamped backup had colons in its name, which the FAT boot
+  partition rejects, so the task failed. The previous line is now kept in
+  `cmdline.txt.bak`.
 
 ## [0.5.0] - 2026-11-08
 

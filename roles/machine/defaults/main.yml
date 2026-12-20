@@ -560,7 +560,9 @@ machine_raspberry_extra_config: ""
 # space-separated line). Each entry is matched by its key (the part before
 # `=`): present with any value -> left untouched, absent -> appended. Nothing
 # is ever removed, so it composes with the firmware-injected params. A change
-# flags a reboot (applied by `reboot.yml` when `machine_reboot_enabled`).
+# keeps the previous line in `<file>.bak`, to restore from another machine if
+# the Pi does not boot, and flags a reboot (applied by `reboot.yml` when
+# `machine_reboot_enabled`).
 # Example: `["nvme_core.default_ps_max_latency_us=0", "pcie_aspm=off"]`.
 machine_raspberry_cmdline_params: []
 machine_raspberry_cmdline_file: "/boot/firmware/cmdline.txt"
