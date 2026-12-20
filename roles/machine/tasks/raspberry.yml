@@ -45,8 +45,7 @@
     - "machine_raspberry_cmdline_params | length > 0"
     - "_cmd_missing | length > 0"
   block:
-    # Not `backup: true`: it puts colons in the file name, and the boot
-    # partition is FAT, which rejects them.
+    # Not `backup: true`: FAT rejects the colons it puts in the file name.
     - name: "Back up the kernel command line"
       ansible.builtin.copy:
         src: "{{ machine_raspberry_cmdline_file }}"
