@@ -137,8 +137,6 @@
     - "xt_addrtype"
     - "xt_conntrack"
     - "nf_nat"
-    - "iptable_nat"
-    - "iptable_filter"
   register: "docker_modprobe"
   # Errors are collected rather than fatal so every module is attempted and
   # the assert below can name all the missing ones at once.
@@ -171,6 +169,18 @@
   # type list as the `machine` role's own container guards — `oci` included,
   # which is what podman reports on some versions.
   when: "ansible_virtualization_type | default('') not in ['docker', 'container', 'oci', 'lxc', 'podman']"
+
+# For containers with iptables-legacy, which cannot load modules themselves.
+# Docker uses iptables-nft, so a kernel without these modules is fine.
+- name: "Load legacy iptables modules where the kernel has them"
+  tags: ["install"]
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: "present"
+  loop:
+    - "iptable_nat"
+    - "iptable_filter"
+  failed_when: false
 
 - name: "Ensure /etc/sysctl.d exists"
   tags: ["install"]

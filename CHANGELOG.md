@@ -206,6 +206,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
   Pi. The timestamped backup had colons in its name, which the FAT boot
   partition rejects, so the task failed. The previous line is now kept in
   `cmdline.txt.bak`.
+- `docker` role: a kernel without `iptable_nat` and `iptable_filter`, like 6.18
+  on Raspberry Pi OS, no longer fails the role. Docker works through
+  iptables-nft there; the legacy modules are loaded only where they exist.
 
 ## [0.5.0] - 2026-11-08
 
