@@ -40,16 +40,26 @@
     _cmd_keys: "{{ _cmd_tokens | map('regex_replace', '=.*$', '') | list }}"
     _cmd_want: "{{ _cmd_params | map('regex_replace', '=.*$', '') | list }}"
     _cmd_missing: "{{ _cmd_want | zip(_cmd_params) | rejectattr('0', 'in', _cmd_keys) | map(attribute='1') | list }}"
-  ansible.builtin.copy:
-    dest: "{{ machine_raspberry_cmdline_file }}"
-    content: "{{ (_cmd_tokens + _cmd_missing) | join(' ') }}\n"
-    mode: "0755"
-    backup: true
-  register: "_cmdline_write"
   when:
     - "is_raspberry_os"
     - "machine_raspberry_cmdline_params | length > 0"
     - "_cmd_missing | length > 0"
+  block:
+    # Not `backup: true`: it puts colons in the file name, and the boot
+    # partition is FAT, which rejects them.
+    - name: "Back up the kernel command line"
+      ansible.builtin.copy:
+        src: "{{ machine_raspberry_cmdline_file }}"
+        dest: "{{ machine_raspberry_cmdline_file }}.bak"
+        remote_src: true
+        mode: "0755"
+
+    - name: "Write the kernel command line"
+      ansible.builtin.copy:
+        dest: "{{ machine_raspberry_cmdline_file }}"
+        content: "{{ (_cmd_tokens + _cmd_missing) | join(' ') }}\n"
+        mode: "0755"
+      register: "_cmdline_write"
 
 # Inline, not a handler: the marker must exist before reboot.yml checks it at
 # the end of the run; handlers only flush afterwards, missing this run's reboot.
