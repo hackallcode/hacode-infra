@@ -197,6 +197,10 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `nginx` role: on the Debian family `nginx.conf` loads dynamic modules from
   `/etc/nginx/modules-enabled`. It read only the EL module directory, so no
   packaged module was loaded there.
+- `nginx` role: the redirects to HTTPS and from an alias to the primary domain
+  answer 308 instead of 301, on which a client may turn a POST into a GET. The
+  alias redirect is part of the `app-prepare` scaffold: in a config already
+  scaffolded, change it by hand.
 - `k3s` role: a label already on the node no longer reports a change. kubectl
   answers `not labeled` then, which matched `labeled` too.
 - `php` role: PHP sessions survive a reboot. The package's `tmpfiles.d` entry
