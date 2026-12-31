@@ -197,8 +197,9 @@ and this collection adheres to [Semantic Versioning](https://semver.org/spec/v2.
 - `nginx` role: on the Debian family `nginx.conf` loads dynamic modules from
   `/etc/nginx/modules-enabled`. It read only the EL module directory, so no
   packaged module was loaded there.
-- `nginx` role: a worker may open 65536 files. With systemd's soft limit of
-  1024, a flood on one site left the others without a socket to their upstream.
+- `nginx` role: a worker may open 65536 files and hold 16384 connections. With
+  1024 of each, a flood on one site left the others without a socket to their
+  upstream.
 - `nginx` role: the redirects to HTTPS and from an alias to the primary domain
   answer 308 instead of 301, on which a client may turn a POST into a GET. The
   alias redirect is part of the `app-prepare` scaffold: in a config already
