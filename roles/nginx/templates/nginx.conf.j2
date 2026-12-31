@@ -4,6 +4,7 @@
 
 user {{ nginx_user }};
 worker_processes auto;
+worker_rlimit_nofile 65536;
 error_log /var/log/nginx/error.log;
 pid /run/nginx.pid;
 
@@ -15,7 +16,8 @@ include /usr/share/nginx/modules/*.conf;
 {% endif %}
 
 events {
-    worker_connections 1024;
+    # Connections to upstreams count too, and each one takes an open file.
+    worker_connections 16384;
 }
 {% if nginx_stream_config %}
 
